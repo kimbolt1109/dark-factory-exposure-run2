@@ -12,3 +12,11 @@ Clock times are local (KST) on the build machine, Tue 22 Dec 2026.
 - Time per stage: build + first PASS 35 min (02:29-03:04); objective round 45 min (03:04-03:49); stage 1 total 80 min.
 - Open risks: (1) at the adversarial maximum (all 300 deployments on the same 30 packages, 600 advisories x 10 ranges, 180k open exposures) export and 1000-slot plans exceeded 0.5 s (up to 0.98 s, limit 1 s) in verifier runs under host load, on both 0a2f35b-era code and the candidate; quiet-machine runs were 0.04-0.3 s. net_new answers in 0.04-0.11 s there, so the plan risk shrank; export is the remaining one. (2) net_new measured at the default size (200 deployments) only; on larger worlds it falls back to the reference past its operation budget (500,000 units / 250,000 exposures). (3) Rulings the spec left open (ledger): POST /tokens body forms, 404 vs 405 for unknown routes, auth scheme case-insensitive, unknown query parameters ignored, which responses are recorded for retries. A hidden suite that reads these differently would fail those rows.
 - Process notes: the lead sent one stray junk message by mistake at ~02:31 (no seat was affected); the lead's first fix-cycle message said 02:55, the real clock was 02:58; the default flip was verified inside the box (03:48).
+
+## Stage 2
+- Opened: 03:51 (job message). Ledger ledger/stage-2.md written by 03:52.
+- Handoffs sent: (pending)
+- First PASS: -
+- BLOCK count: 0
+- Objective round (45 min, 1 round): not started
+- Accepted revision: -
