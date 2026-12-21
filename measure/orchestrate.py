@@ -104,6 +104,7 @@ def fmt(n):
 
 def table(args, refs, runs, labels, out) -> str:
     base = args.baseline
+    seed_name = args.seed_round or args.round
     lines = [f"# MEASURE round {args.round}", "",
              "Loss: lower is better. Score: supplied `quarter_score` against the starting "
              "policy's loss on the same seed (the measurement's own reference build). "
@@ -115,7 +116,7 @@ def table(args, refs, runs, labels, out) -> str:
             f"{l} loss | {l} score | {l} audit/det" for l in labels) + " | change vs " + base + " |"
         lines += [head, "|" + "---|" * (head.count("|") - 1)]
         rows = []
-        for seed in seeds_for(args.round, profile, args.seeds):
+        for seed in seeds_for(seed_name, profile, args.seeds):
             ref = refs[(profile, seed)]
             cells, changes, got = [], {}, {}
             for label in labels:
@@ -156,7 +157,7 @@ def table(args, refs, runs, labels, out) -> str:
               "|---|---|---|---|---|---|---|---|---|---|"]
     for label in labels:
         for profile in args.profiles:
-            sel = [runs[(label, profile, s)]["first"] for s in seeds_for(args.round, profile, args.seeds)
+            sel = [runs[(label, profile, s)]["first"] for s in seeds_for(seed_name, profile, args.seeds)
                    if (label, profile, s) in runs and "first" in runs[(label, profile, s)]]
             if not sel:
                 continue
@@ -191,22 +192,35 @@ def main():
     ap.add_argument("--baseline", required=True)
     ap.add_argument("--parallel", type=int, default=2)
     ap.add_argument("--player", choices=("host", "container"), default="host")
+    ap.add_argument("--seed-round", help="take the seeds of this earlier round name")
+    ap.add_argument("--reuse", help="results folder of an earlier round whose reference build "
+                    "losses and baseline target runs are reused (label of that target = --baseline)")
     args = ap.parse_args()
     args.profiles = args.profiles.split(",")
     args.parallel = max(1, min(CAP, args.parallel))
     targets = dict(t.split("=", 1) for t in args.target)
     labels = list(targets)
     out = os.path.join(HERE, "results", args.round)
+    seed_name = args.seed_round or args.round
     reserve_round(args.round, out)
     if sh(["docker", "network", "inspect", NETWORK]).returncode != 0:
         sh(["docker", "network", "create", "--internal", NETWORK])
-    jobs = [(p, s) for p in args.profiles for s in seeds_for(args.round, p, args.seeds)]
+    jobs = [(p, s) for p in args.profiles for s in seeds_for(seed_name, p, args.seeds)]
     refs, runs = {}, {}
+    if args.reuse:
+        for line in open(os.path.join(HERE, "results", args.reuse, "runs.jsonl")):
+            row = json.loads(line)
+            if "reference" in row:
+                refs[(row["reference"]["profile"], row["reference"]["seed"])] = row["reference"]
+            elif row.get("label") == args.baseline:
+                runs[(row["label"], row["profile"], row["seed"])] = row
     with cf.ThreadPoolExecutor(args.parallel) as pool:
-        for job, fut in [(j, pool.submit(reference_job, *j)) for j in jobs]:
+        for job, fut in [(j, pool.submit(reference_job, *j)) for j in jobs if j not in refs]:
             refs[job] = fut.result()
         work = {}
         for label, image in targets.items():
+            if args.reuse and label == args.baseline:
+                continue
             env = [e.split(":", 1)[1] for e in args.env if e.split(":", 1)[0] == label]
             for p, s in jobs:
                 work[(label, p, s)] = pool.submit(container_job, label, image, env, p, s, args.player)
