@@ -33,6 +33,7 @@ Files: `probes.py` (rows), `lib.py` (client + independent spec model), `heavy.py
 | 25 | `p25` | reset: validation, replaces all state, 204 |
 | 26 | `p26` | missing/unknown/malformed token is 401; health and _test open |
 | 27 | `p27` | role/permission matrix: 403 forbidden |
+| 28 | `p28` | another team's deployment is 404 not 403 (path and `deployment_id` query) |
 | 29 | `p29` | POST /tokens: roles, validation, token_taken, replacement |
 | 30 | `p30` | POST /releases answer and feed-only |
 | 31 | `p31` | a package exists once released; duplicate release is 409 already_released after stale_time |
