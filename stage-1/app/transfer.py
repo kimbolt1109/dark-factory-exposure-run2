@@ -5,9 +5,8 @@ The journal's first record is always a snapshot made with `export_doc`.
 """
 import hashlib
 import json
-from bisect import insort
 
-from .model import Dep, Adv, Exp
+from .model import Dep, Adv, Exp, fix_days
 from .state import State
 from .validation import Invalid, ranges as v_ranges
 from .versions import parse_version
@@ -19,12 +18,16 @@ _KEYS = ("teams", "feed_token", "scanner_token", "ops_token", "history",
          "max_day", "idem")
 
 
-def _digest(payload):
-    text = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+def _text(payload):
+    """Canonical text of a payload (document order, no spaces)."""
+    return json.dumps(payload, separators=(",", ":"))
+
+
+def _digest_of(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def export_doc(st):
+def _payload(st):
     ct = st.caller_token
     payload = {
         "teams": [{"team_id": t, "token": ct["team:" + t]} for t in sorted(st.teams)],
@@ -42,13 +45,42 @@ def export_doc(st):
                      for p in sorted(st.releases)
                      for i, v in enumerate(st.releases[p].vers)],
         "advisories": [st.adv_view(a) for a in st.advs.values()],
-        "exposures": [[e.dep.id, e.adv.id, e.version, e.opened_day, e.fix_by]
-                      for _, e in sorted(st.exposures.items())],
+        # Compact: per deployment, [advisory_id, opened_day] in advisory order.
+        # The version is the one the deployment runs and fix_by follows from
+        # opened_day and the advisory's severity (both fixed once set).
+        "exposures": _exposure_rows(st),
         "plans": [st.plans[d] for d in sorted(st.plans)],
         "max_day": st.max_day,
         "idem": [[c, k] + v for (c, k), v in st.idem.items()],
     }
-    return {"format": MARK, "digest": _digest(payload), "payload": payload}
+    return payload
+
+
+def _exposure_rows(st):
+    exposures = st.exposures
+    out = {}
+    for dep_id in st.dep_sorted:
+        advs = st.dep_exps.get(dep_id)
+        if advs:
+            out[dep_id] = [[a, exposures[(dep_id, a)].opened_day] for a in advs]
+    return out
+
+
+def export_doc(st):
+    payload = _payload(st)
+    return {"format": MARK, "digest": _digest_of(_text(payload)), "payload": payload}
+
+
+def export_text(st):
+    """The export document as JSON text, built from one serialisation of the
+    payload and remembered until the state next changes."""
+    cached = st._export
+    if cached is not None and cached[0] == st.mut:
+        return cached[1]
+    text = _text(_payload(st))
+    doc = '{"format":"%s","digest":"%s","payload":%s}' % (MARK, _digest_of(text), text)
+    st._export = (st.mut, doc)
+    return doc
 
 
 def import_doc(doc):
@@ -69,7 +101,7 @@ def _import(doc):
     p = doc["payload"]
     if type(p) is not dict or set(p) != set(_KEYS):
         raise Invalid("not an exported document")
-    if doc["digest"] != _digest(p):
+    if doc["digest"] != _digest_of(_text(p)):
         raise Invalid("digest mismatch")
     st = State()
     for t in p["teams"]:
@@ -96,10 +128,17 @@ def _import(doc):
         st._attach_advisory(Adv(a["advisory_id"], a["package"], out, tup,
                                 a["severity"], a["likelihood"],
                                 a["published_day"], a["exploited_day"]))
-    for dep_id, adv_id, v, opened, fix_by in p["exposures"]:
-        st.exposures[(dep_id, adv_id)] = Exp(
-            st.deps[dep_id], st.advs[adv_id], v, parse_version(v), opened, fix_by)
-        insort(st.dep_exps.setdefault(dep_id, []), adv_id)
+    for dep_id, rows in p["exposures"].items():
+        dep = st.deps[dep_id]
+        ids = []
+        for adv_id, opened in rows:
+            adv = st.advs[adv_id]
+            v = dep.pkgs[adv.package]
+            st.exposures[(dep_id, adv_id)] = Exp(
+                dep, adv, v, parse_version(v), opened, opened + fix_days(adv.severity))
+            ids.append(adv_id)
+        ids.sort()
+        st.dep_exps[dep_id] = ids
     for plan in p["plans"]:
         st.plans[plan["day"]] = plan
     st.max_day = p["max_day"]

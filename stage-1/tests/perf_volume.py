@@ -5,6 +5,8 @@ import tempfile
 
 from app.api import App, Req
 
+import os
+ADV = os.environ.get("ADVERSARIAL") == "1"
 rnd = random.Random(7)
 app = App(tempfile.mkdtemp(), "reference")
 
@@ -37,15 +39,17 @@ for p in pk:
         s, b, t = call("POST", "/releases", {"package": p, "version": "1.%d.0" % j, "day": 0}, "f", k())
         assert s == 201
 for i in range(600):
-    p = pk[i % 100]
+    p = pk[i % 30] if ADV else pk[i % 100]
     a = rnd.randrange(0, 20)
+    rngs = ([{"introduced": "1.%d.0" % j, "fixed": "1.%d.0" % (j + 2)} for j in range(0, 20, 2)]
+            if ADV else [{"introduced": "1.%d.0" % a, "fixed": "1.%d.0" % (a + 8)}])
     s, b, t = call("POST", "/advisories", {"advisory_id": "A%03d" % i, "package": p,
-        "ranges": [{"introduced": "1.%d.0" % a, "fixed": "1.%d.0" % (a + 8)}], "severity": rnd.randrange(101), "likelihood": 5, "day": 0}, "f", k())
+        "ranges": rngs, "severity": rnd.randrange(101), "likelihood": 5, "day": 0}, "f", k())
     assert s == 201, b
 worst = 0
 for d in deps:
-    mine = rnd.sample(pk, 30)
-    s, b, t = call("POST", "/deployments/%s/scans" % d["deployment_id"], {"day": 1, "packages": [{"package": p, "version": "1.%d.0" % rnd.randrange(8, 22)} for p in mine]}, "s", k())
+    mine = pk[:30] if ADV else rnd.sample(pk, 30)
+    s, b, t = call("POST", "/deployments/%s/scans" % d["deployment_id"], {"day": 1, "packages": [{"package": p, "version": "1.%d.0" % (rnd.randrange(0, 20, 2) if ADV else rnd.randrange(8, 22))} for p in mine]}, "s", k())
     assert s == 200, b
     worst = max(worst, t)
 print("exposures", len(app.state.exposures), "worst scan", worst)

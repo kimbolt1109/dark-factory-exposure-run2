@@ -89,7 +89,7 @@ class App:
         if name == "reset":
             return self._reset(req)
         if name == "export":
-            return 200, dumps(transfer.export_doc(self.state))
+            return 200, transfer.export_text(self.state)
         if name == "import":
             return self._import(req)
         caller = self._authenticate(req)

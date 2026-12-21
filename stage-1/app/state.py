@@ -32,6 +32,7 @@ class State:
         self.mut = 0
         self.fix_cache = {}
         self._summary = None
+        self._export = None
 
     # ----- construction -------------------------------------------------
     @classmethod
