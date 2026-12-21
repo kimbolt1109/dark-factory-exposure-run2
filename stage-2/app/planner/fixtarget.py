@@ -2,7 +2,19 @@
 newer than the one run that lies outside every range of the advisory."""
 from bisect import bisect_left, bisect_right
 
-_CACHE_LIMIT = 400000
+_CACHE_LIMIT = 20000
+MISS = object()
+
+
+def refresh(state):
+    """Forget remembered fix targets of advisories whose package has had a
+    release or a yank since they were made. Call before reading `adv.fixc`."""
+    gens = {k: (len(r.vers), len(r.yanked)) for k, r in state.releases.items()}
+    for adv in state.advs.values():
+        g = gens.get(adv.pkey)
+        if adv.fixg != g:
+            adv.fixc = {}
+            adv.fixg = g
 
 
 def fix_target(state, adv, vt, text):
@@ -16,11 +28,13 @@ def fix_target(state, adv, vt, text):
     vers = rel.vers
     n = len(vers)
     gen = (n, len(rel.yanked))
-    cache = state.fix_cache
-    ckey = (adv.id, text)
-    hit = cache.get(ckey)
-    if hit is not None and hit[0] == gen:
-        return hit[1]
+    if adv.fixg != gen:
+        adv.fixc = {}
+        adv.fixg = gen
+    cache = adv.fixc
+    hit = cache.get(text, MISS)
+    if hit is not MISS:
+        return hit
     yanked = rel.yanked
     i = bisect_right(vers, vt)
     result = None
@@ -39,7 +53,7 @@ def fix_target(state, adv, vt, text):
         i = bisect_left(vers, jump, i)
     if len(cache) >= _CACHE_LIMIT:
         cache.clear()
-    cache[ckey] = (gen, result)
+    cache[text] = result
     return result
 
 

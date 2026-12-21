@@ -5,6 +5,7 @@ records are written to the journal and replayed after a restart, so live
 behaviour and recovered behaviour cannot differ. A package is identified by
 its key (ecosystem, name); versions are identified by their order key.
 """
+import json
 from bisect import bisect_left, bisect_right, insort
 
 from .eco import ECOSYSTEMS, parse as parse_eco
@@ -33,9 +34,11 @@ class State:
         self.max_day = 0
         self.idem = {}           # (caller, key) -> [path, canon, status, resp]
         self.mut = 0
-        self.fix_cache = {}
         self._summary = None
         self._export = None
+        self._plan_frag = {}     # day -> (plan, json text), see transfer
+        self._exp_frag = {}      # deployment_id -> json text of its exposure list
+        self._idem_frag = {}     # (caller, key) -> (entry, json text)
 
     # ----- construction -------------------------------------------------
     @classmethod
@@ -89,11 +92,13 @@ class State:
     def _open(self, dep, adv, text, vt, day):
         self.exposures[(dep.id, adv.id)] = Exp(
             dep, adv, text, vt, day, day + fix_days(adv.severity))
+        self._exp_frag.pop(dep.id, None)
         insort(self.dep_exps.setdefault(dep.id, []), adv.id)
         insort(self.dep_exps_eco[adv.pkey[0]].setdefault(dep.id, []), adv.id)
 
     def _close(self, dep_id, adv_id):
         e = self.exposures.pop((dep_id, adv_id))
+        self._exp_frag.pop(dep_id, None)
         for lst in (self.dep_exps[dep_id],
                     self.dep_exps_eco[e.adv.pkey[0]][dep_id]):
             del lst[bisect_left(lst, adv_id)]
@@ -142,7 +147,11 @@ class State:
         self.mut += 1
 
     def put_idem(self, entry):
-        self.idem[(entry[0], entry[1])] = entry[2:]
+        ck = (entry[0], entry[1])
+        v = entry[2:]
+        self.idem[ck] = v
+        # the export document's text for this entry, made once, here
+        self._idem_frag[ck] = (v, json.dumps(entry, separators=(",", ":")))
 
     def _apply_advisory(self, rec):
         pkey = (rec["ecosystem"], rec["package"])

@@ -30,9 +30,12 @@ def _digest_of(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _payload(st):
+def _payload(st, idem=True, plans=True, exposures=True):
+    """The payload as a dict, in document order. With idem/plans False those
+    two sections are left out (export_text serialises them from cached
+    fragments)."""
     ct = st.caller_token
-    return {
+    out = {
         "teams": [{"team_id": t, "token": ct["team:" + t]} for t in sorted(st.teams)],
         "feed_token": ct["feed"],
         "scanner_token": ct["scanner"],
@@ -55,11 +58,86 @@ def _payload(st):
         # Compact: per deployment, [advisory_id, opened_day] in advisory order.
         # The version is the one the deployment runs and fix_by follows from
         # opened_day and the advisory's severity (both fixed once set).
-        "exposures": _exposure_rows(st),
-        "plans": [st.plans[d] for d in sorted(st.plans)],
-        "max_day": st.max_day,
-        "idem": [[c, k] + v for (c, k), v in st.idem.items()],
     }
+    if exposures:
+        out["exposures"] = _exposure_rows(st)
+    if plans:
+        out["plans"] = [st.plans[d] for d in sorted(st.plans)]
+    out["max_day"] = st.max_day
+    if idem:
+        out["idem"] = [[c, k] + v for (c, k), v in st.idem.items()]
+    return out
+
+
+def _frags(cache, items):
+    """Text of each (key, value) in `items`, from `cache` when the value is
+    the one the text was made from."""
+    out = []
+    for key, v in items:
+        f = cache.get(key)
+        if f is None or f[0] is not v:
+            f = cache[key] = (v, json.dumps(v, separators=(",", ":")))
+        out.append(f[1])
+    return out
+
+
+def _joined(frags):
+    out = []
+    for f in frags:
+        out.append(f)
+        out.append(",")
+    if out:
+        out.pop()
+    return out
+
+
+def _parts(st):
+    """Pieces whose concatenation is _text(_payload(st)). The plans, the
+    stored retry answers and each deployment's exposure list (most of the
+    document at volume) come from fragments kept per entry, so a repeated
+    export does not serialise them again."""
+    dumps = json.dumps
+    body = _payload(st, idem=False, plans=False, exposures=False)
+    parts = []
+    first = True
+    for k, v in body.items():
+        parts.append('%s"%s":%s' % ("{" if first else ",", k, dumps(v, separators=(",", ":"))))
+        first = False
+        if k == "advisories":
+            parts.append(',"exposures":{')
+            ef = st._exp_frag
+            for dep_id in st.dep_sorted:
+                advs = st.dep_exps.get(dep_id)
+                if not advs:
+                    continue
+                f = ef.get(dep_id)
+                if f is None:
+                    exps = st.exposures
+                    f = ef[dep_id] = '%s:%s' % (dumps(dep_id), dumps(
+                        [[a, exps[(dep_id, a)].opened_day] for a in advs],
+                        separators=(",", ":")))
+                parts.append(f)
+                parts.append(",")
+            if parts[-1] == ",":
+                parts.pop()
+            parts.append('},"plans":[')
+            parts.extend(_joined(_frags(st._plan_frag, ((d, st.plans[d]) for d in sorted(st.plans)))))
+            parts.append("]")
+    parts.append(',"idem":[')
+    idf = st._idem_frag
+    idem = []
+    for ck, v in st.idem.items():
+        f = idf.get(ck)
+        if f is None or f[0] is not v:
+            f = idf[ck] = (v, json.dumps([ck[0], ck[1]] + v, separators=(",", ":")))
+        idem.append(f[1])
+    parts.extend(_joined(idem))
+    parts.append("]}")
+    return parts
+
+
+def _payload_text(st):
+    return "".join(_parts(st))
 
 
 def _exposure_rows(st):
@@ -83,8 +161,12 @@ def export_text(st):
     cached = st._export
     if cached is not None and cached[0] == st.mut:
         return cached[1]
-    text = _text(_payload(st))
-    doc = '{"format":"%s","digest":"%s","payload":%s}' % (MARK, _digest_of(text), text)
+    parts = _parts(st)
+    h = hashlib.sha256()
+    for piece in parts:
+        h.update(piece.encode("utf-8"))
+    doc = "".join(['{"format":"%s","digest":"%s","payload":' % (MARK, h.hexdigest())]
+                  + parts + ["}"])
     st._export = (st.mut, doc)
     return doc
 

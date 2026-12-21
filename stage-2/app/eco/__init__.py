@@ -18,8 +18,26 @@ POS_INF = (10 ** 10,)
 MAX_LENGTH = 64
 
 
+_MEMO_LIMIT = 300000
+_memo = {e: {} for e in _PARSERS}
+
+
 def parse(ecosystem, text):
-    """Order key of `text` in `ecosystem`, or None when it is not a version."""
-    if type(text) is not str or len(text) > MAX_LENGTH or not text.isascii():
+    """Order key of `text` in `ecosystem`, or None when it is not a version.
+    Answers are remembered: the same few thousand spellings come back on every
+    scan, advisory and import."""
+    if type(text) is not str:
         return None
-    return _PARSERS[ecosystem](text)
+    memo = _memo[ecosystem]
+    try:
+        return memo[text]
+    except KeyError:
+        pass
+    if len(text) > MAX_LENGTH or not text.isascii():
+        key = None
+    else:
+        key = _PARSERS[ecosystem](text)
+    if len(memo) >= _MEMO_LIMIT:
+        memo.clear()
+    memo[text] = key
+    return key

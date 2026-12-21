@@ -153,6 +153,52 @@ class Stage2(Base):
         self.assertNotIn("https://", body)
 
 
+class Ids(Base):
+    def test_ids_in_bodies_are_checked_before_state(self):
+        for bad in ("d1 x", "", "x" * 65, "d/1", "\u00e9"):
+            s, b = self.post("/freezes", {"deployment_id": bad, "from": 12, "until": 15, "day": 10}, "opstok")
+            self.assertEqual((s, b["error"]["code"]), (422, "validation_failed"), bad)
+            s, b = self.post("/tokens", {"token": "newtoken", "team_id": bad, "day": 1}, "opstok")
+            self.assertEqual((s, b["error"]["code"]), (422, "validation_failed"), bad)
+        s, b = self.post("/freezes", {"deployment_id": "nope", "from": 12, "until": 15, "day": 10}, "opstok")
+        self.assertEqual((s, b["error"]["code"]), (404, "not_found"))
+
+
+class ExportText(Base):
+    def test_fast_export_text_equals_plain_serialisation(self):
+        import json
+        from app import transfer
+        self.release("p", "1.0.0")
+        self.release("p", "1.2.0")
+        self.advisory("A1", "p", [{"introduced": "1.0.0", "fixed": "1.2.0"}], 50, 1)
+        self.scan("d1", [("p", "1.0.0")], 2)
+        self.post("/plans", {"day": 3, "slots": 2}, "opstok")
+        self.post("/freezes", {"deployment_id": "d1", "from": 5, "until": 9, "day": 3}, "opstok")
+        st = self.svc.app.state
+        for _ in range(2):
+            want = json.dumps(transfer._payload(st), separators=(",", ":"))
+            self.assertEqual(transfer._payload_text(st), want)
+            self.assertEqual(json.loads(transfer.export_text(st))["digest"],
+                             transfer.export_doc(st)["digest"])
+            self.post("/plans", {"day": 4, "slots": 1}, "opstok")
+
+    def test_import_survives_restart_and_exports_the_same_text(self):
+        self.release("p", "1.0.0")
+        self.release("p", "1.2.0")
+        self.advisory("A1", "p", [{"introduced": "1.0.0", "fixed": "1.2.0"}], 50, 1)
+        self.scan("d1", [("p", "1.0.0")], 2)
+        self.post("/plans", {"day": 3, "slots": 2}, "opstok")
+        s, doc = self.svc.call("GET", "/_test/export")
+        self.assertEqual(self.svc.call("POST", "/_test/reset", RESET)[0], 204)
+        self.assertEqual(self.svc.call("POST", "/_test/import", doc)[0], 204)
+        s, again = self.svc.call("GET", "/_test/export")
+        self.assertEqual(again, doc)
+        self.svc.stop()
+        self.svc = Service(self.tmp.name)
+        s, after = self.svc.call("GET", "/_test/export")
+        self.assertEqual(after, doc)
+
+
 class Restart(Base):
     def test_yank_freeze_survive_restart_and_export(self):
         self.post("/releases", {"package": "p", "version": "1.0.0", "day": 0}, "feedtok")

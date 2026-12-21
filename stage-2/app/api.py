@@ -192,7 +192,7 @@ class App:
         return 204, None
 
     def _install(self, st):
-        self.journal.replace([{"op": "snapshot", "doc": transfer.export_doc(st)}])
+        self.journal.replace_text('{"op":"snapshot","doc":%s}' % transfer.export_text(st))
         self.state = st
 
     # ----- feed ---------------------------------------------------------
@@ -246,9 +246,7 @@ class App:
     def _ep_freeze(self, req, caller):
         b = self._json_body(req)
         V.obj(b, ("deployment_id", "from", "until", "day"))
-        dep_id = b["deployment_id"]
-        if type(dep_id) is not str:
-            raise V.Invalid("deployment_id must be a string")
+        dep_id = V.ident(b["deployment_id"], "deployment_id")
         day = V.day(b["day"])
         lo, hi = b["from"], b["until"]
         if not V.is_int(lo) or lo < day:
@@ -399,9 +397,7 @@ class App:
             role = "team"
         team_id = None
         if role == "team":
-            team_id = b["team_id"]
-            if type(team_id) is not str:
-                raise V.Invalid("team_id must be a string")
+            team_id = V.ident(b["team_id"], "team_id")
         key = self._idem_key(req)
         st = self.state
 

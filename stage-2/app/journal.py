@@ -15,7 +15,12 @@ _BIN = getattr(os, "O_BINARY", 0)
 
 
 def _encode(rec):
-    payload = json.dumps(rec, separators=(",", ":")).encode("ascii")
+    return _line(json.dumps(rec, separators=(",", ":")))
+
+
+def _line(text):
+    """One journal line from compact JSON text (ASCII: ensure_ascii output)."""
+    payload = text.encode("ascii")
     return b"%08x %s\n" % (zlib.crc32(payload), payload)
 
 
@@ -130,7 +135,13 @@ class Journal:
 
     def replace(self, records):
         """Atomically make `records` the whole journal (reset / import)."""
-        data = b"".join(_encode(r) for r in records)
+        return self.replace_lines(b"".join(_encode(r) for r in records))
+
+    def replace_text(self, text):
+        """The same with one record already serialised as compact JSON."""
+        return self.replace_lines(_line(text))
+
+    def replace_lines(self, data):
         with self.cv:
             while self.flushing:
                 self.cv.wait()

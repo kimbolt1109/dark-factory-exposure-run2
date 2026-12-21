@@ -16,7 +16,7 @@ class Dep:
 
 class Adv:
     __slots__ = ("id", "pkey", "ranges_out", "ranges", "severity",
-                 "likelihood", "published_day", "exploited_day")
+                 "likelihood", "published_day", "exploited_day", "fixc", "fixg")
 
     def __init__(self, adv_id, pkey, ranges_out, ranges, severity,
                  likelihood, published_day, exploited_day=None):
@@ -28,6 +28,8 @@ class Adv:
         self.likelihood = likelihood
         self.published_day = published_day
         self.exploited_day = exploited_day
+        self.fixc = {}            # version text -> fix target, see planner.fixtarget
+        self.fixg = None          # release generation the fixc entries hold for
 
     def covers(self, key):
         for lo, hi in self.ranges:

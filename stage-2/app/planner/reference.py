@@ -14,7 +14,7 @@ at most `slots` slots; an exposure that no such version closes is passed over
 and the walk goes on to the end of the list. The upgrade names the release as
 it was released.
 """
-from .fixtarget import fix_target, joinable
+from .fixtarget import MISS, fix_target, joinable, refresh
 
 
 class ReferenceStrategy:
@@ -27,8 +27,7 @@ class ReferenceStrategy:
             return []
         dow = day % 7
         exposures = state.exposures
-        cache = state.fix_cache
-        gens = {k: rel.gen() for k, rel in state.releases.items()}
+        refresh(state)
         cands = []
         for dep_id in state.dep_sorted:
             advs = state.dep_exps.get(dep_id)
@@ -41,10 +40,8 @@ class ReferenceStrategy:
             for adv_id in advs:
                 e = exposures[(dep_id, adv_id)]
                 adv = e.adv
-                hit = cache.get((adv_id, e.version))
-                if hit is not None and hit[0] == gens.get(adv.pkey):
-                    target = hit[1]
-                else:
+                target = adv.fixc.get(e.version, MISS)
+                if target is MISS:
                     target = fix_target(state, adv, e.vt, e.version)
                 if target is None:
                     continue
