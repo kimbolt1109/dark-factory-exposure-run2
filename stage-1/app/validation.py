@@ -1,0 +1,164 @@
+"""Body and field validation. Every failure raises Invalid (-> 422)."""
+import re
+
+from .versions import parse_version, NEG_INF, POS_INF
+
+ID_RE = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
+NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+LIMIT_RE = re.compile(r"[0-9]{1,9}")
+TOKEN_CHARS = re.compile(r"[\x21-\x7e]{1,256}")
+
+
+class Invalid(Exception):
+    pass
+
+
+def is_int(x):
+    return type(x) is int
+
+
+def obj(x, required, optional=()):
+    if type(x) is not dict:
+        raise Invalid("an object is required")
+    for k in x:
+        if k not in required and k not in optional:
+            raise Invalid("unknown field %r" % (k,))
+    for k in required:
+        if k not in x:
+            raise Invalid("missing field %r" % (k,))
+    return x
+
+
+def ident(x, what="id"):
+    if type(x) is not str or ID_RE.fullmatch(x) is None:
+        raise Invalid("invalid %s" % what)
+    return x
+
+
+def valid_id(x):
+    return type(x) is str and ID_RE.fullmatch(x) is not None
+
+
+def name(x):
+    if type(x) is not str or NAME_RE.fullmatch(x) is None:
+        raise Invalid("invalid package name")
+    return x
+
+
+def day(x):
+    if not is_int(x) or x < 0:
+        raise Invalid("day must be an integer of 0 or more")
+    return x
+
+
+def int_range(x, lo, hi, what):
+    if not is_int(x) or x < lo or x > hi:
+        raise Invalid("%s must be an integer from %d to %d" % (what, lo, hi))
+    return x
+
+
+def version(x):
+    v = parse_version(x)
+    if v is None:
+        raise Invalid("invalid version")
+    return x
+
+
+def windows(x):
+    if type(x) is not list or not x:
+        raise Invalid("windows must be a non-empty list")
+    seen = set()
+    for w in x:
+        int_range(w, 0, 6, "window")
+        if w in seen:
+            raise Invalid("windows must be distinct")
+        seen.add(w)
+    return list(x)
+
+
+def criticality(x):
+    return int_range(x, 1, 5, "criticality")
+
+
+def ranges(x):
+    """Return (as_given list, [(lo, hi)] tuples)."""
+    if type(x) is not list or not 1 <= len(x) <= 10:
+        raise Invalid("ranges must hold 1 to 10 ranges")
+    out, tup = [], []
+    for r in x:
+        obj(r, ("introduced", "fixed"))
+        intro, fixed = r["introduced"], r["fixed"]
+        lo, hi = NEG_INF, POS_INF
+        if intro is not None:
+            version(intro)
+            lo = parse_version(intro)
+        if fixed is not None:
+            version(fixed)
+            hi = parse_version(fixed)
+        if intro is not None and fixed is not None and not lo < hi:
+            raise Invalid("introduced must be older than fixed")
+        out.append({"introduced": intro, "fixed": fixed})
+        tup.append((lo, hi))
+    return out, tup
+
+
+def package_list(x):
+    if type(x) is not list:
+        raise Invalid("packages must be a list")
+    seen = set()
+    out = []
+    for e in x:
+        obj(e, ("package", "version"))
+        p = name(e["package"])
+        v = version(e["version"])
+        if p in seen:
+            raise Invalid("package listed twice")
+        seen.add(p)
+        out.append((p, v))
+    return out
+
+
+def token_value(x):
+    if type(x) is not str or TOKEN_CHARS.fullmatch(x) is None:
+        raise Invalid("invalid token")
+    return x
+
+
+def reset_body(b):
+    """Validate a reset body. Returns it unchanged when valid."""
+    obj(b, ("teams", "deployments", "feed_token", "scanner_token", "ops_token"))
+    tokens = set()
+
+    def tok(t):
+        if type(t) is not str or t == "" or t in tokens:
+            raise Invalid("tokens must be unique non-empty strings")
+        tokens.add(t)
+
+    teams = b["teams"]
+    if type(teams) is not list:
+        raise Invalid("teams must be a list")
+    team_ids = set()
+    for t in teams:
+        obj(t, ("team_id", "token"))
+        tid = ident(t["team_id"], "team_id")
+        if tid in team_ids:
+            raise Invalid("duplicate team_id")
+        team_ids.add(tid)
+        tok(t["token"])
+    for k in ("feed_token", "scanner_token", "ops_token"):
+        tok(b[k])
+    deps = b["deployments"]
+    if type(deps) is not list:
+        raise Invalid("deployments must be a list")
+    dep_ids = set()
+    for d in deps:
+        obj(d, ("deployment_id", "team_id", "criticality", "windows"))
+        did = ident(d["deployment_id"], "deployment_id")
+        if did in dep_ids:
+            raise Invalid("duplicate deployment_id")
+        dep_ids.add(did)
+        if type(d["team_id"]) is not str or d["team_id"] not in team_ids:
+            raise Invalid("deployment team_id is not a listed team")
+        criticality(d["criticality"])
+        windows(d["windows"])
+    return b
