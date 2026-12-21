@@ -1913,6 +1913,7 @@ def main():
     ap.add_argument('--phase-result', dest='phase_done_13')
     ap.add_argument('--phase')
     ap.add_argument('--candidate', action='store_true')
+    ap.add_argument('--strip-plain', dest='strip_plain', action='store_true')
     ap.add_argument('--out', default='.')
     ap.add_argument('--json')
     ARGS = ap.parse_args()
@@ -1921,6 +1922,7 @@ def main():
     except Exception:
         pass
     lib.svc = lib.Svc(ARGS.base)
+    lib.STRIP_PLAIN = ARGS.strip_plain
     if ARGS.phase:
         fn = {'pre': phase_pre, 'post': phase_post, 'killpre': phase_killpre, 'killpost': phase_killpost, 'wait': phase_wait}[ARGS.phase]
         del ERR[:]

@@ -65,8 +65,10 @@ def main():
     ap.add_argument('--profile', default='adversarial')
     ap.add_argument('--out', required=True)
     ap.add_argument('--candidate', action='store_true')
+    ap.add_argument('--strip-plain', dest='strip_plain', action='store_true')
     a = ap.parse_args()
     lib.svc = lib.Svc(a.base)
+    lib.STRIP_PLAIN = a.strip_plain
     t_start = time.time()
     adversarial = a.profile == 'adversarial'
     teams = [{'team_id': 'team%02d' % i, 'token': 'tk' + letters(i)} for i in range(20)]

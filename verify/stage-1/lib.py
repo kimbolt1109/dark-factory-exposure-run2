@@ -62,6 +62,17 @@ def warn(msg):
     WARN.append(scrub(msg))
 
 
+STRIP_PLAIN = False
+
+
+def strip_plain(o):
+    if isinstance(o, dict):
+        return {k: strip_plain(v) for k, v in o.items() if not (k == 'ecosystem' and v == 'plain')}
+    if isinstance(o, list):
+        return [strip_plain(x) for x in o]
+    return o
+
+
 class R:
     def __init__(self, status, text, headers, t):
         self.s = status
@@ -72,6 +83,8 @@ class R:
             self.j = json.loads(text) if text else None
         except Exception:
             self.j = None
+        if STRIP_PLAIN and self.j is not None:
+            self.j = strip_plain(self.j)
 
     def code(self):
         j = self.j
