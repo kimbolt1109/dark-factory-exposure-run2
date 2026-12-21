@@ -35,7 +35,7 @@ class NetNew(unittest.TestCase):
         self.assertIs(get_strategy("reference"), REFERENCE)
         self.assertIs(get_strategy("no-such-strategy"), REFERENCE)
         from app import config
-        self.assertEqual(config.DEFAULT_STRATEGY, "reference")
+        self.assertEqual(config.DEFAULT_STRATEGY, "net_new")
 
     def test_prefers_net_gain_over_oldest_fix(self):
         st = world([("d", 2, [0])],

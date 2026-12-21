@@ -27,12 +27,12 @@ to shut down. To also keep it across `docker rm`, mount a volume: `-v exposure-d
 | `app/state.py`, `app/model.py` | state, exposure index, deterministic transitions |
 | `app/journal.py` | checksummed append-only journal, group commit, torn-tail recovery |
 | `app/transfer.py` | `/_test/export` and `/_test/import` documents |
-| `app/planner/` | planner strategies behind one interface; `reference.py` is the section 14 policy and the default |
+| `app/planner/` | planner strategies behind one interface; `reference.py` is the section 14 policy (fallback), `net_new.py` is the default |
 | `app/server.py`, `app/__main__.py` | HTTP/1.1 server and start-up |
 
 ## Planner configuration
 
-`app/config.py` holds `DEFAULT_STRATEGY = "reference"`. The environment variable `PLANNER_STRATEGY`
+`app/config.py` holds `DEFAULT_STRATEGY = "net_new"` (the reference stays registered and is the fallback). The environment variable `PLANNER_STRATEGY`
 selects another registered strategy; an unknown name uses the reference. Plans never depend on the clock.
 
 ## Local checks
