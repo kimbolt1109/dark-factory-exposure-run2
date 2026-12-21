@@ -68,22 +68,26 @@ def container_job(label, image, env, profile, seed, player) -> dict:
                  name]).stdout.strip()
         url = f"http://{ip}:8080"
         deadline = time.monotonic() + 60
+        code = (f"import httpx,sys;sys.exit(0 if httpx.get('{url}/health',timeout=2)"
+                ".status_code==200 else 1)")
         while time.monotonic() < deadline:
-            probe = sh([PY, "-B", "-c",
-                        f"import httpx,sys;sys.exit(0 if httpx.get('{url}/health',timeout=2)"
-                        ".status_code==200 else 1)"])
+            if player == "host":
+                probe = sh([PY, "-B", "-c", code])
+            else:
+                probe = sh(["docker", "run", "--rm", "--network", NETWORK, RUNNER_IMAGE,
+                            "python", "-c", code], 60)
             if probe.returncode == 0:
                 break
             time.sleep(0.5)
         else:
-            return {**record, "blocked": "no healthy response in 60 s"}
+            return {**record, "blocked": "no healthy response in 60 s (" + player + " player)"}
         if player == "host":
             run = sh([PY, "-B", os.path.join(HERE, "player_cli.py"), url, profile, str(seed)], 3600)
         else:
             run = sh(["docker", "run", "--rm", "--network", NETWORK, "-v", f"{HERE}:/m:ro",
-                      "-v", f"{os.environ.get('EXPOSURE_TEST_DIR', '/mnt/c/bw/starfield-buildathon-2026/challenges/exposure/test')}:/t:ro",
-                      "-e", "EXPOSURE_TEST_DIR=/t", "-e", "EXPOSURE_HARNESS_ROOT=/h",
                       "-v", "/mnt/c/bw/starfield-buildathon-2026:/h:ro",
+                      "-e", "EXPOSURE_TEST_DIR=/h/challenges/exposure/test",
+                      "-e", "EXPOSURE_HARNESS_ROOT=/h", "-e", "PYTHONDONTWRITEBYTECODE=1",
                       RUNNER_IMAGE, "python", "-B", "/m/player_cli.py", url, profile, str(seed)],
                      3600)
         try:

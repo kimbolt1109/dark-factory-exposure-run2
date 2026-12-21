@@ -1,0 +1,16 @@
+{"reference": {"profile": "default", "seed": 891125126, "reference_loss": 63610769, "reference_audit": "pass", "broke": null, "reference_plans": "c6e7560e20ecc6b7"}}
+{"reference": {"profile": "default", "seed": 974933319, "reference_loss": 67346389, "reference_audit": "pass", "broke": null, "reference_plans": "077d2679894b645f"}}
+{"reference": {"profile": "default", "seed": 652090015, "reference_loss": 47357512, "reference_audit": "pass", "broke": null, "reference_plans": "a5d87d554e0864c1"}}
+{"reference": {"profile": "default", "seed": 60544258, "reference_loss": 71152482, "reference_audit": "pass", "broke": null, "reference_plans": "62f71774c54d0440"}}
+{"reference": {"profile": "default", "seed": 911937784, "reference_loss": 60142499, "reference_audit": "pass", "broke": null, "reference_plans": "509d92203d5c0109"}}
+{"reference": {"profile": "default", "seed": 257824895, "reference_loss": 66831454, "reference_audit": "pass", "broke": null, "reference_plans": "e589435dce14c013"}}
+{"reference": {"profile": "default", "seed": 253038118, "reference_loss": 56962088, "reference_audit": "pass", "broke": null, "reference_plans": "8db0464ea2039d52"}}
+{"reference": {"profile": "default", "seed": 516847673, "reference_loss": 64211983, "reference_audit": "pass", "broke": null, "reference_plans": "8f1c2eab6df4e374"}}
+{"label": "base", "profile": "default", "seed": 891125126, "blocked": "no healthy response in 60 s"}
+{"label": "base", "profile": "default", "seed": 974933319, "blocked": "no healthy response in 60 s"}
+{"label": "base", "profile": "default", "seed": 652090015, "blocked": "no healthy response in 60 s"}
+{"label": "base", "profile": "default", "seed": 60544258, "blocked": "no healthy response in 60 s"}
+{"label": "base", "profile": "default", "seed": 911937784, "blocked": "no healthy response in 60 s"}
+{"label": "base", "profile": "default", "seed": 257824895, "blocked": "no healthy response in 60 s"}
+{"label": "base", "profile": "default", "seed": 253038118, "blocked": "no healthy response in 60 s"}
+{"label": "base", "profile": "default", "seed": 516847673, "blocked": "no healthy response in 60 s"}
