@@ -42,6 +42,7 @@ def main():
     ap.add_argument('--rows')
     ap.add_argument('--keep', action='store_true')
     ap.add_argument('--strategy', default='')
+    ap.add_argument('--candidate-probes', action='store_true', help='probes in candidate mode without setting the environment variable (default is the candidate)')
     a = ap.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}', a.rev):
         sys.exit('--rev must be the full 40-hex revision hash')
@@ -110,7 +111,7 @@ def main():
     def heavy(profile):
         docker('rm', '-f', 'hv-%s' % rev8)
         cmd = ['run', '--rm', '--name', 'hv-%s' % rev8, '--network', 'container:' + name, '-v', probes + ':/p:ro', '-v', out + ':/out', PYIMG,
-               'python', '-I', '/p/heavy.py', '--base', 'http://127.0.0.1:%d' % PORT, '--profile', profile, '--out', '/out/heavy-%s.json' % profile] + (['--candidate'] if a.strategy else [])
+               'python', '-I', '/p/heavy.py', '--base', 'http://127.0.0.1:%d' % PORT, '--profile', profile, '--out', '/out/heavy-%s.json' % profile] + (['--candidate'] if (a.strategy or a.candidate_probes) else [])
         return docker(*cmd, timeout=3600)
 
     def wait_healthy(label):
@@ -190,7 +191,7 @@ def main():
     say('--- restart phases failures: %d' % len(rs['failures']))
 
     # 7. all rows
-    args = (['--candidate'] if a.strategy else []) + ['--folder', '/svc', '--heavy-result', '/out/heavy.json', '--phase-result', '/out/restart.json', '--json', '/out/rows.json']
+    args = (['--candidate'] if (a.strategy or a.candidate_probes) else []) + ['--folder', '/svc', '--heavy-result', '/out/heavy.json', '--phase-result', '/out/restart.json', '--json', '/out/rows.json']
     if a.rows:
         args += ['--rows', a.rows]
     t = time.time()
