@@ -20,3 +20,4 @@ Clock times are local (KST) on the build machine, Tue 22 Dec 2026.
 - BLOCK count: 1. Verdicts so far: 1 BLOCK, 1 PASS.
 - Accepted revision (service as built): c8926d2abe69dd50990e4816c7f24c3bbd0b1248, accepted 06:45. Build time to first PASS 173 min (03:51-06:44); the verifier's two full runs took about 70 and 45 min.
 - Objective round (45 min box): opens 06:45, closes 07:30.
+- Round 1 timeline: PICK port (06:46); builder candidate 80e3225 delivered 06:49 (default = ported net_new, PLANNER_STRATEGY=reference selects the reference); verifier focused run started ~06:50; metrics MEASURE received ~07:09 (commit 9ffa70f): candidate better on 8 of 8 seeds (scores 23.6-65.2, mean 43.8), audits clean on 32 plays, deterministic, max response 119 ms. Waiting for the verifier's verdict on 80e3225 (due 07:22); decision 07:30.
