@@ -14,10 +14,9 @@ Clock times are local (KST) on the build machine, Tue 22 Dec 2026.
 - Process notes: the lead sent one stray junk message by mistake at ~02:31 (no seat was affected); the lead's first fix-cycle message said 02:55, the real clock was 02:58; the default flip was verified inside the box (03:48).
 
 ## Stage 2
-- Opened: 03:51 (job message). Ledger ledger/stage-2.md written by 03:52.
-- Handoffs sent: 03:53 (HANDOFF S2 1-4/4; ACKs pending)
-- First revision: c37b61b at 04:12 (builder); verifier run 04:18-05:28 -> BLOCK at 05:28 (export typical 0.55 s vs stage 1 0.2 s, plan and import slower; freeze body id validation). Fix cycle 1 opened 05:28.
-- First PASS: -
-- BLOCK count: 1 (c37b61b)
-- Objective round (45 min, 1 round): not started
-- Accepted revision: -
+- Opened: 03:51 (job message). Ledger written 03:52; handoffs sent 03:53; all seats ACKed by ~04:00.
+- First revision c37b61b at 04:12 -> verifier BLOCK at 05:28 (typical-profile export 0.55 s vs stage 1 0.2 s; POST /freezes malformed deployment_id 404 instead of 422). Fix cycle 1 opened 05:28.
+- Fix revision c8926d2abe69dd50990e4816c7f24c3bbd0b1248 (builder, ~05:55) -> verifier PASS at 06:44 (commit 32cdfc2). First PASS 06:44. (The builder's message gave a wrong full hash; lead corrected it 05:57.)
+- BLOCK count: 1. Verdicts so far: 1 BLOCK, 1 PASS.
+- Accepted revision (service as built): c8926d2abe69dd50990e4816c7f24c3bbd0b1248, accepted 06:45. Build time to first PASS 173 min (03:51-06:44); the verifier's two full runs took about 70 and 45 min.
+- Objective round (45 min box): opens 06:45, closes 07:30.
