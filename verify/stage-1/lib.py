@@ -4,6 +4,7 @@ The model below is written from the specification text only (sections 1, 3, 8-11
 All credentials here are short letter-only placeholders; they are scrubbed from any output.
 """
 import http.client
+import os
 import itertools
 import json
 import random
@@ -65,9 +66,13 @@ def warn(msg):
 STRIP_PLAIN = False
 
 
+STRIP_S3 = os.environ.get('PROBE_STRIP_S3') == '1'   # stage-3 service answering stage-1/2 probes: ignore `via` and empty `requires`
+
+
 def strip_plain(o):
     if isinstance(o, dict):
-        return {k: strip_plain(v) for k, v in o.items() if not (k == 'ecosystem' and v == 'plain')}
+        return {k: strip_plain(v) for k, v in o.items() if not (STRIP_PLAIN and k == 'ecosystem' and v == 'plain')
+                and not (STRIP_S3 and (k == 'via' or (k == 'requires' and v == [])))}
     if isinstance(o, list):
         return [strip_plain(x) for x in o]
     return o
@@ -83,7 +88,7 @@ class R:
             self.j = json.loads(text) if text else None
         except Exception:
             self.j = None
-        if STRIP_PLAIN and self.j is not None:
+        if (STRIP_PLAIN or STRIP_S3) and self.j is not None:
             self.j = strip_plain(self.j)
 
     def code(self):

@@ -12,6 +12,7 @@ from lib import (F, SC, O, T1, T2, ERR, call, reset, world, ok, need, warn, scru
 from vers import ECOS, canon, cmp, sort_versions, valid  # noqa: E402
 
 RUN = lib.RUN
+WALK_AGAIN = os.environ.get('PROBE_WALK_AGAIN') == '1'   # stage 3 policy: walk again after a walk that added an upgrade
 
 
 def eco_of(e):
@@ -230,25 +231,29 @@ class Model2:
         pairs = set()
         used = set()   # slots: plain -> unique per upgrade, others -> (eco,pkg,canon)
         nplain = 0
-        for w, dep, aid in cands:
-            a = self.adv[aid]
-            eco, pkg = a['eco'], a['package']
-            if (dep, eco, pkg) in pairs:
-                continue
-            cur = self.deps[dep]['pkgs'][(eco, pkg)]
-            for v in self.closing_versions(eco, pkg, cur, a):
-                if eco == 'plain':
-                    cost = 1
-                else:
-                    cost = 0 if (eco, pkg, canon(eco, v)) in used else 1
-                if len(used) + nplain + cost <= slots:
+        again = True
+        while again:
+            again = False
+            for w, dep, aid in cands:
+                a = self.adv[aid]
+                eco, pkg = a['eco'], a['package']
+                if (dep, eco, pkg) in pairs:
+                    continue
+                cur = self.deps[dep]['pkgs'][(eco, pkg)]
+                for v in self.closing_versions(eco, pkg, cur, a):
                     if eco == 'plain':
-                        nplain += 1
+                        cost = 1
                     else:
-                        used.add((eco, pkg, canon(eco, v)))
-                    pairs.add((dep, eco, pkg))
-                    ups.append({'deployment_id': dep, 'ecosystem': eco, 'package': pkg, 'version': v})
-                    break
+                        cost = 0 if (eco, pkg, canon(eco, v)) in used else 1
+                    if len(used) + nplain + cost <= slots:
+                        if eco == 'plain':
+                            nplain += 1
+                        else:
+                            used.add((eco, pkg, canon(eco, v)))
+                        pairs.add((dep, eco, pkg))
+                        ups.append({'deployment_id': dep, 'ecosystem': eco, 'package': pkg, 'version': v})
+                        again = WALK_AGAIN      # stage 3: "When a walk adds an upgrade, walk the list again"
+                        break
         self.day = day
         return ups
 
