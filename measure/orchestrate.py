@@ -224,8 +224,7 @@ def main():
             elif row.get("label") == args.baseline:
                 runs[(row["label"], row["profile"], row["seed"])] = row
     with cf.ThreadPoolExecutor(args.parallel) as pool:
-        for job, fut in [(j, pool.submit(reference_job, *j)) for j in jobs if j not in refs]:
-            refs[job] = fut.result()
+        ref_futs = [(j, pool.submit(reference_job, *j)) for j in jobs if j not in refs]
         work = {}
         for label, image in targets.items():
             if args.reuse and label == args.baseline:
@@ -233,6 +232,8 @@ def main():
             env = [e.split(":", 1)[1] for e in args.env if e.split(":", 1)[0] == label]
             for p, s in jobs:
                 work[(label, p, s)] = pool.submit(container_job, label, image, env, p, s, args.player)
+        for job, fut in ref_futs:
+            refs[job] = fut.result()
         for key, fut in work.items():
             runs[key] = fut.result()
     with open(os.path.join(out, "runs.jsonl"), "w") as f:
