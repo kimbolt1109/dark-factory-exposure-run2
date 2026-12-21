@@ -163,12 +163,12 @@ def main():
             else:
                 m.yank(eco, p, v, 3)
         for i in range(0, 300, 3):
-            r = freeze('dep%03d' % i, 5 + i % 4, 7 + i % 5, 3, tok=O if i % 2 else 'tk' + letters(i % 20))
+            r = freeze('dep%03d' % i, 5 + i % 4, 8 + i % 4 + i % 5, 3, tok=O if i % 2 else 'tk' + letters(i % 20))
             note('freeze', r)
             if r.s != 201:
                 FAIL.append('freeze -> %r' % r)
             else:
-                m.freeze('dep%03d' % i, 5 + i % 4, 7 + i % 5, 3)
+                m.freeze('dep%03d' % i, 5 + i % 4, 8 + i % 4 + i % 5, 3)
         r = lib.chg('dep007', 3, criticality=5)
         m.change('dep007', 3, 5, None)
         STATS['_open_exposures'] = m.summary()['open_exposures']

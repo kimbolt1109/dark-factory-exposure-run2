@@ -384,7 +384,7 @@ def run_random2(seed, checks=('state', 'inv', 'exact'), steps=30, first_loss=Fal
     pkgs = [(e, p) for e in ECOS for p in PNAMES[:2]]
     for (eco, pkg) in pkgs:
         seen = set()
-        for v in rng.sample(POOLS[eco], rng.randint(4, 8)):
+        for v in rng.sample(POOLS[eco], min(len(POOLS[eco]), rng.randint(4, 8))):
             c = canon(eco, v)
             if c in seen:
                 continue

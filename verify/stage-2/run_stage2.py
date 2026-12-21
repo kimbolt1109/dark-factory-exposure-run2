@@ -198,7 +198,12 @@ def main():
             docker('rm', '-f', cn)
             args = ['--base', 'http://127.0.0.1:%d' % PORT, '--out', '/out', '--phase', kpre] + (['--strip-plain'] if 'stage-1' in script else [])
             docker('run', '-d', '--name', cn, '--network', 'container:' + name, '-v', probes + ':/v:ro', '-v', out + ':/out', PYIMG, 'python', '-I', script, *args)
-            time.sleep(3.0)
+            ack = os.path.join(out, 'acked.jsonl' if 'stage-1' in script else 'acked2.jsonl')
+            for _ in range(120):          # kill only once acknowledged writes exist, then in the middle of the traffic
+                if os.path.exists(ack) and os.path.getsize(ack) > 2000:
+                    break
+                time.sleep(0.5)
+            time.sleep(1.5)
             docker('kill', name)
             docker('wait', cn, timeout=120)
             docker('rm', '-f', cn)

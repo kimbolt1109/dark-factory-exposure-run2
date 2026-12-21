@@ -129,7 +129,7 @@ def s2_2():
         ok(is_err(r, 422, 'validation_failed'), 'release ecosystem %r expected 422 got %r' % (v, r))
         r = call('POST', '/advisories', {'advisory_id': 'Q', 'package': 'p', 'ranges': RNG_ANY, 'severity': 1, 'likelihood': 1, 'day': 0, 'ecosystem': v}, token=F)
         ok(is_err(r, 422, 'validation_failed'), 'advisory ecosystem %r expected 422 got %r' % (v, r))
-        r = call('POST', '/deployments/e1/scans', {'day': 0, 'packages': [{'package': 'p', 'version': '1.0.0', 'ecosystem': v}]}, token=SC)
+        r = call('POST', '/deployments/d1/scans', {'day': 0, 'packages': [{'package': 'p', 'version': '1.0.0', 'ecosystem': v}]}, token=SC)
         ok(r.s == 422, 'scan entry ecosystem %r expected 422 got %r' % (v, r))
         r = call('POST', '/yanks', {'package': 'p', 'version': '1.0.0', 'day': 0, 'ecosystem': v}, token=F)
         ok(r.s == 422, 'yank ecosystem %r expected 422 got %r' % (v, r))
@@ -137,10 +137,10 @@ def s2_2():
         ok(rel2(eco, 'okp', {'plain': '1.0.0', 'wren': '1.0.0', 'heron': '1.0', 'crane': '1.0'}[eco], 0).s == 201, 'ecosystem %s valid on a release' % eco)
     want(rel2(None, 'q', '1.0.0', 0), 201, what='absent')
     want(call('POST', '/releases', {'package': 'r', 'version': '1.0.0', 'day': 0, 'ecosystem': 'plain', 'zz': 1}, token=F), 422, 'validation_failed', 'extra field with ecosystem')
-    want(call('POST', '/deployments/e1/scans', {'day': 0, 'packages': [{'package': 'q', 'version': '1.0.0', 'ecosystem': 'plain', 'zz': 1}]}, token=SC), 422, 'validation_failed', 'extra field in entry')
+    want(call('POST', '/deployments/d1/scans', {'day': 0, 'packages': [{'package': 'q', 'version': '1.0.0', 'ecosystem': 'plain', 'zz': 1}]}, token=SC), 422, 'validation_failed', 'extra field in entry')
     want(call('POST', '/advisories', {'advisory_id': 'Q2', 'package': 'q', 'ranges': [{'introduced': None, 'fixed': None, 'ecosystem': 'wren'}], 'severity': 1, 'likelihood': 1, 'day': 0}, token=F),
          422, 'validation_failed', 'ecosystem inside a range is not a field')
-    want(call('POST', '/deployments/e1/scans', {'day': 0, 'packages': [{'package': 'q', 'version': '1.0.0'}]}, token=SC), 200, what='scan entry without ecosystem is plain')
+    want(call('POST', '/deployments/d1/scans', {'day': 0, 'packages': [{'package': 'q', 'version': '1.0.0'}]}, token=SC), 200, what='scan entry without ecosystem is plain')
     want(call('POST', '/plans', {'day': 1, 'slots': 1, 'ecosystem': 'plain'}, token=O), 422, 'validation_failed', 'plans take no ecosystem')
 
 
@@ -305,38 +305,35 @@ def order_check(eco):
     reset(world(deployments=dl))
     runs = {}
     expect = set()
-    for i, (a, b, relx) in enumerate(pairs):
+    for i, (a, b, relx) in enumerate(pairs):                       # pass 1: releases, day 0
         pkg = 'q%d' % i
-        released = {}
+        released = set()
         for v in ([a, b] if relx == 'lt' else [a]):
             if canon(eco, v) in released:
                 continue
+            released.add(canon(eco, v))
             r = rel2(eco, pkg, v, 0)
-            released[canon(eco, v)] = v
             if r.s != 201:
                 ERR.append('%s release %r failed %r' % (eco, v, r))
-        run_v = a if relx == 'lt' else b
-        runs.setdefault('o%d' % (i // 25), []).append((eco, pkg, run_v))
-        want(adv2('L%d' % i, eco, pkg, [{'introduced': None, 'fixed': b if relx == 'lt' else b}], day=1), 201, what='adv')
+    for i, (a, b, relx) in enumerate(pairs):                       # pass 2: advisories, day 1
+        pkg = 'q%d' % i
+        dep = 'o%d' % (i // 25)
+        runs.setdefault(dep, []).append((eco, pkg, a))
+        want(adv2('L%d' % i, eco, pkg, [{'introduced': None, 'fixed': b}], day=1), 201, what='adv')
         want(adv2('H%d' % i, eco, pkg, [{'introduced': b, 'fixed': None}], day=1), 201, what='adv')
+        r = adv2('R%d' % i, eco, pkg, [{'introduced': b, 'fixed': a}], day=1)
+        ok(is_err(r, 422, 'validation_failed'), '%s range %s..%s (bound not older than the other) expected 422: %r' % (eco, b, a, r))
         if relx == 'lt':
-            expect.add(('o%d' % (i // 25), 'L%d' % i))      # a < b : inside [None,b)
-            r = adv2('R%d' % i, eco, pkg, [{'introduced': b, 'fixed': a}], day=1)
-            ok(is_err(r, 422, 'validation_failed'), '%s range %s..%s (older bound later) expected 422: %r' % (eco, b, a, r))
+            expect.add((dep, 'L%d' % i))      # running a < b: inside [None, b)
             r = adv2('V%d' % i, eco, pkg, [{'introduced': a, 'fixed': b}], day=1)
             ok(r.s == 201, '%s range %s..%s valid: %r' % (eco, a, b, r))
+            expect.add((dep, 'V%d' % i))
         else:
-            expect.add(('o%d' % (i // 25), 'H%d' % i))      # a same as b: inside [b, None)
-            r = adv2('R%d' % i, eco, pkg, [{'introduced': a, 'fixed': b}], day=1)
-            ok(is_err(r, 422, 'validation_failed'), '%s range %s..%s (same version) expected 422: %r' % (eco, a, b, r))
-    for dep, ents in runs.items():
+            expect.add((dep, 'H%d' % i))      # running a, same version as b: inside [b, None)
+    for dep, ents in runs.items():                                 # pass 3: scans, day 2
         r = scan2(dep, ents, 2)
         ok(r.s == 200, 'scan %s: %r' % (dep, r))
     got = {(x['deployment_id'], x['advisory_id']) for x in all_exposures2(O)}
-    # V-advisories [a,b): running a is inside -> exposure V too for lt pairs
-    for i, (a, b, relx) in enumerate(pairs):
-        if relx == 'lt':
-            expect.add(('o%d' % (i // 25), 'V%d' % i))
     miss = sorted(expect - got)[:6]
     extra = sorted(got - expect)[:6]
     ok(not miss and not extra, '%s order table: missing %s unexpected %s' % (eco, [(m, pairs[int(m[1][1:])]) for m in miss], [(m, pairs[int(m[1][1:])]) for m in extra]))
@@ -515,9 +512,11 @@ def s2_16():
 @probe('S2-17', 'no plan upgrades to a yanked release; a scan may still report it')
 def s2_17():
     reset(world(deployments=deps(3)))
-    for e, vs in (('heron', ['1.0', '2.0', '2.1']), ('wren', ['1.0.0', '2.0.0', '2.1.0']), ('crane', ['1.0', '2.0', '2.1']), ('plain', ['1.0.0', '2.0.0', '2.1.0'])):
+    chains = (('heron', ['1.0', '2.0', '2.1']), ('wren', ['1.0.0', '2.0.0', '2.1.0']), ('crane', ['1.0', '2.0', '2.1']), ('plain', ['1.0.0', '2.0.0', '2.1.0']))
+    for e, vs in chains:
         for v in vs:
             rel2(e, 'libz', v, 0)
+    for e, vs in chains:
         adv2('A' + e[0], e, 'libz', [{'introduced': None, 'fixed': vs[1]}], day=1)
     for d in ('e1', 'e2', 'e3'):
         scan2(d, [(e, 'libz', v) for e, v in (('heron', '1.0'), ('wren', '1.0.0'), ('crane', '1.0'), ('plain', '1.0.0'))], 2)
@@ -585,7 +584,7 @@ def s2_18():
 def s2_19():
     # oldest closing version that leaves the plan within slots: shared version beats a new slot
     reset(world(deployments=deps(3, crit=[5, 3, 1])))
-    for v in ('1.0', '1.5', '2.0', '2.1'):
+    for v in ('1.0', '1.5', '1.6', '2.0', '2.1'):
         rel2('heron', 'libz', v, 0)
     adv2('P', 'heron', 'libz', [{'introduced': None, 'fixed': '1.5'}], sev=90, day=1)     # d1 only needs 1.5
     adv2('Q', 'heron', 'libz', [{'introduced': None, 'fixed': '2.0'}], sev=50, day=1)
@@ -593,7 +592,7 @@ def s2_19():
     scan2('e2', [('heron', 'libz', '1.6')], 2)
     scan2('e3', [('heron', 'libz', '1.6')], 2)
     m = Model2(world(deployments=deps(3, crit=[5, 3, 1])))
-    for v in ('1.0', '1.5', '2.0', '2.1'):
+    for v in ('1.0', '1.5', '1.6', '2.0', '2.1'):
         m.release('heron', 'libz', v, 0)
     m.advisory('P', 'heron', 'libz', [{'introduced': None, 'fixed': '1.5'}], 90, 0, 1)
     m.advisory('Q', 'heron', 'libz', [{'introduced': None, 'fixed': '2.0'}], 50, 0, 1)
@@ -773,12 +772,12 @@ def s2_26():
 @probe('S2-26a', 'Idempotency-Key on /yanks and /freezes; export/import carry yanks, freezes and ecosystems')
 def s2_26a():
     reset(world(deployments=deps(2)))
-    for e, v0, v1, v2 in (('wren', '1.0.0', '2.0.0', '3.0.0'), ('heron', '1.0', '2.0', '3.0'), ('crane', '1.0', '2.0', '3.0'), ('plain', '1.0.0', '2.0.0', '3.0.0')):
+    chains = (('wren', '1.0.0', '2.0.0', '3.0.0'), ('heron', '1.0', '2.0', '3.0'), ('crane', '1.0', '2.0', '3.0'), ('plain', '1.0.0', '2.0.0', '3.0.0'))
+    for e, v0, v1, v2 in chains:
         for v in (v0, v1, v2):
             rel2(e, 'libz', v, 0)
+    for e, v0, v1, v2 in chains:
         adv2('A' + e[0], e, 'libz', [{'introduced': None, 'fixed': v1}], day=1)
-        for d in ('e1', 'e2'):
-            pass
     for d in ('e1', 'e2'):
         scan2(d, [('wren', 'libz', '1.0.0'), ('heron', 'libz', '1.0'), ('crane', 'libz', '1.0'), ('plain', 'libz', '1.0.0')], 2)
     yank('wren', 'libz', '2.0.0', 3)
@@ -795,7 +794,7 @@ def s2_26a():
     ok(snap == snap2, 'state after import differs')
     ok(is_err(yank('wren', 'libz', '2.0.0', 8), 409, 'already_yanked'), 'yank survives the round trip')
     ok(yank('crane', 'libz', '2.0', 8).s == 200, 'unyanked stays unyanked')
-    r = lib.plan(7, 20)  # 7 mod 7 = 0: e2 is frozen 7..20
+    r = lib.plan(14, 20)  # e2 is frozen 7..20
     ups = r.j['plan']['upgrades']
     ok(all(u['deployment_id'] == 'e1' for u in ups) and ups, 'freeze survives: %s' % [(u['deployment_id'], u['ecosystem'], u['version']) for u in ups][:6])
     ok(not any(u['ecosystem'] in ('wren', 'heron') and u['version'] == ('2.0.0' if u['ecosystem'] == 'wren' else '2.0') for u in ups), 'yanked releases survive the round trip')

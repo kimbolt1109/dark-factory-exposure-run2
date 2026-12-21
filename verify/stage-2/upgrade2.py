@@ -181,6 +181,7 @@ def check(base, d, results):
     w = s1['world']
     reset(world(teams=[{'team_id': 'zz', 'token': 'zzzzaaaa'}], deployments=[]))
     rows = {'S2-27': [], 'S2-28': [], 'S2-29': []}
+    FEED = 'upgradeextra'   # the drive replaced the feed token (stage-1: a new token of a role replaces the old one)
     r = call('POST', '/_test/import', raw=doc)
     if r.s != 204 or r.text != '':
         rows['S2-27'].append('import of the stage-1 export: %r' % r)
@@ -208,7 +209,7 @@ def check(base, d, results):
     # S2-28: every stored key replays exactly
     nrep = 0
     for rec in s1['log']:
-        r = call('POST', rec['path'], rec['body'], token=rec['token'], key=rec['key'])
+        r = call('POST', rec['path'], rec['body'], token=(FEED if rec['token'] == F else rec['token']), key=rec['key'])
         nrep += 1
         if r.s != rec['status'] or r.text != rec['text']:
             rows['S2-28'].append('replay of %s key %s: stored %s %s, got %s %s' % (rec['path'], rec['key'][:12], rec['status'], rec['text'][:120], r.s, r.text[:120]))
@@ -220,20 +221,20 @@ def check(base, d, results):
     if nrep < 40:
         rows['S2-28'].append('only %d stored responses replayed' % nrep)
     first = next((x for x in s1['log'] if x['status'] in (200, 201)), None)
-    r = call('POST', first['path'], dict(first['body'], day=first['body'].get('day', 0) + 1) if 'day' in first['body'] else {}, token=first['token'], key=first['key'])
+    r = call('POST', first['path'], dict(first['body'], day=first['body'].get('day', 0) + 1) if 'day' in first['body'] else {}, token=(FEED if first['token'] == F else first['token']), key=first['key'])
     if not (r.s == 409 and r.code() == 'idempotency_key_reuse'):
         rows['S2-28'].append('a stored key with a different body should be 409 idempotency_key_reuse: %r' % r)
     # new requests answer in the stage-2 shape; the world continues
     m = build_model(w, s1['ops'])
     day = s1['day'] + 1
-    r = rel2(None, 'newpkg', '1.0.0', day)
+    r = rel2(None, 'newpkg', '1.0.0', day, tok=FEED)
     if not (r.s == 201 and r.j['release'].get('ecosystem') == 'plain'):
         rows['S2-27'].append('a new release after import: %r' % r)
     m.release('plain', 'newpkg', '1.0.0', day)
-    r = rel2('wren', 'aa', '1.0.0', day)
+    r = rel2('wren', 'aa', '1.0.0', day, tok=FEED)
     if r.s != 201:
         rows['S2-27'].append('wren package with a name used by a plain package: %r' % r)
-    r = rel2(None, 'aa', VERS[1], day)
+    r = rel2(None, 'aa', VERS[1], day, tok=FEED)
     ok1 = r.s in (409, 201)
     if not ok1:
         rows['S2-27'].append('release of a release imported: %r' % r)
@@ -254,7 +255,7 @@ def check(base, d, results):
             if u.get('ecosystem') != 'plain':
                 rows['S2-27'].append('plan upgrade without ecosystem plain: %r' % u)
                 break
-    rr = call('POST', '/yanks', {'package': 'aa', 'version': VERS[1], 'day': day + 15}, token=F)
+    rr = call('POST', '/yanks', {'package': 'aa', 'version': VERS[1], 'day': day + 15}, token=FEED)
     if rr.s != 200 or rr.j['yank']['ecosystem'] != 'plain':
         rows['S2-27'].append('yank of an imported release: %r' % rr)
     rr = freeze(w['deployments'][0]['deployment_id'], day + 20, day + 22, day + 15)
@@ -327,11 +328,11 @@ def check(base, d, results):
     if r.s != 200:
         rows['S2-29'].append('service unusable after refused imports: %r' % r)
     ex2 = call('GET', '/_test/export')
-    mark = rel2('heron', 'roundtrip', '1.0', day + 30)
+    mark = rel2('heron', 'roundtrip', '1.0', day + 30, tok=FEED)
     r = call('POST', '/_test/import', raw=ex2.text)
     if r.s != 204:
         rows['S2-29'].append('stage-2 export imports back: %r' % r)
-    r = rel2('heron', 'roundtrip', '1.0', day + 31)
+    r = rel2('heron', 'roundtrip', '1.0', day + 31, tok=FEED)
     if r.s != 201:
         rows['S2-29'].append('import restores the exported state (mutation after export is gone): %r' % r)
     reset(world(teams=[{'team_id': 'zz', 'token': 'zzzzaaaa'}], deployments=[]))
