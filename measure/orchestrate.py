@@ -26,6 +26,7 @@ NETWORK = "exposure-metrics-net"
 RUNNER_IMAGE = "df-harness-runner"
 LATENCY_BAR = 0.5          # half of the 1 s per-request limit (spec §2)
 CAP = 4
+STAGE = os.environ.get("EXPOSURE_STAGE", "1")      # 1 or 2: which supplied simulator to play
 
 
 def sh(args, timeout=120):
@@ -48,6 +49,13 @@ def reserve_round(round_name: str, out: str) -> None:
 
 
 def reference_job(profile: str, seed: int) -> dict:
+    if STAGE == "2":
+        out = sh([PY, "-B", os.path.join(HERE, "model_run2.py"), "reference", profile, str(seed)],
+                 3600)
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        return {"profile": profile, "seed": seed, "reference_loss": got["loss"],
+                "reference_audit": got["audit"], "broke": got["broke"],
+                "reference_plans": got["plans"]}
     out = sh([PY, "-B", os.path.join(HERE, "reference_run.py"), profile, str(seed)], 1800)
     return json.loads(out.stdout.strip().splitlines()[-1])
 
@@ -88,6 +96,7 @@ def container_job(label, image, env, profile, seed, player) -> dict:
                       "-v", "/mnt/c/bw/starfield-buildathon-2026:/h:ro",
                       "-e", "EXPOSURE_TEST_DIR=/h/challenges/exposure/test",
                       "-e", "EXPOSURE_HARNESS_ROOT=/h", "-e", "PYTHONDONTWRITEBYTECODE=1",
+                      "-e", f"EXPOSURE_STAGE={STAGE}",
                       RUNNER_IMAGE, "python", "-B", "/m/player_cli.py", url, profile, str(seed)],
                      3600)
         try:

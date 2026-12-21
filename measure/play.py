@@ -18,7 +18,10 @@ for path in (TEST_DIR, HARNESS_ROOT):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-import world_1 as sim      # noqa: E402  (supplied simulator, generator and audit)
+import importlib      # noqa: E402
+
+STAGE = int(os.environ.get("EXPOSURE_STAGE", "1"))
+sim = importlib.import_module(f"world_{STAGE}")   # supplied simulator, generator and audit
 import held                # noqa: E402  (supplied scoring function: quarter_score)
 
 PROFILES = ("default", "largest")
@@ -73,7 +76,7 @@ def play(service, quarter: dict) -> dict:
     """One full quarter: loss, audit verdict, timings. Never raises."""
     entry = {"loss": None, "audit": "not run", "broke": None}
     try:
-        world = sim.World(quarter, service, 1)
+        world = sim.World(quarter, service, STAGE)
         world.play()
         entry["loss"] = world.result.loss
         sim.audit(world)
