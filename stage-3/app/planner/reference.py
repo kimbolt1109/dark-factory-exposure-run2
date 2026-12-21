@@ -27,7 +27,8 @@ state, so the same state always gives the same answer.
 """
 from .fixtarget import MISS, closers, fix_target, refresh
 
-BUDGET = 600000      # operations in the walks after the first and in the set search
+BUDGET = 150000      # operations: requirement checks, set search, and (with requirements) candidates
+HOLDS_COST = 12      # operations charged for one check of rule 3 against requirements
 NODE_COST = 12       # operations charged for one node of the set search
 
 
@@ -44,6 +45,10 @@ class _Plan:
         self.chosen = []       # (deployment id, ecosystem, package, text) in order added
         self.ops = 0
         self.cut = False       # the set search stopped a branch at its size limit
+        self.slotcut = False   # the set search stopped a branch for want of slots
+        self.setfail = {}      # (deployment id, advisory id) -> gen when a search found nothing
+        self.gen = {}          # deployment id -> number of upgrade batches added for it
+        self.memo = {}         # (deployment id, package key, order key) -> (gen, holds)
 
     def cost(self, extra):
         """Slots `extra` ({package key: (order key, text)}) would add."""
@@ -63,6 +68,7 @@ class _Plan:
 
     def add(self, dep_id, extra):
         mv = self.moved.setdefault(dep_id, {})
+        self.gen[dep_id] = self.gen.get(dep_id, 0) + 1
         self.used += self.cost(extra)
         for pkey, (vk, text) in sorted(extra.items()):
             mv[pkey] = (vk, text)
@@ -77,6 +83,8 @@ class _Plan:
         The plan's own upgrades already do, so only pairs that involve a
         package of `extra` are looked at."""
         state = self.state
+        if not state.any_reqs:
+            return True
         pkgs = dep.pkgs
         moved = self.moved.get(dep.id)
         allm = dict(moved) if moved else {}
@@ -109,6 +117,19 @@ class _Plan:
                         return False
         return True
 
+    def holds1(self, dep, pkey, vk, text):
+        """`holds` for the one upgrade `pkey` -> `vk`, remembered while the
+        deployment's upgrades in the plan stay the same."""
+        key = (dep.id, pkey, vk)
+        gen = self.gen.get(dep.id, 0)
+        got = self.memo.get(key)
+        if got is not None and got[0] == gen:
+            return got[1]
+        self.ops += HOLDS_COST
+        ok = self.holds(dep, {pkey: (vk, text)})
+        self.memo[key] = (gen, ok)
+        return ok
+
     def allowed(self, dep, extra):
         return self.used + self.cost(extra) <= self.slots and self.holds(dep, extra)
 
@@ -128,12 +149,14 @@ class ReferenceStrategy:
         exposures = state.exposures
         refresh(state)
         cands = []
+        add = cands.append
+        is_frozen = state.is_frozen
         for dep_id in state.dep_sorted:
             advs = state.dep_exps.get(dep_id)
             if not advs:
                 continue
             dep = state.deps[dep_id]
-            if dow not in dep.windows or state.is_frozen(dep_id, day):
+            if dow not in dep.windows or is_frozen(dep_id, day):
                 continue
             crit = dep.crit
             for adv_id in advs:
@@ -150,18 +173,26 @@ class ReferenceStrategy:
                     w *= 10
                 if day > e.fix_by:
                     w *= 5
-                cands.append((-w, dep_id, adv_id, e, target))
-        cands.sort(key=_rank)
+                add((-w, dep_id, adv_id, e, target))
+        cands.sort()          # (dep id, adv id) is unique: never compares further
         plan = _Plan(state, slots)
+        reqs = state.any_reqs
         blocked = []
         moved = plan.moved
+        gen = plan.gen
         for _, dep_id, adv_id, e, target in cands:
             pkey = e.adv.pkey
             mv = moved.get(dep_id)
             if mv is not None and pkey in mv:
                 continue
+            if reqs:
+                plan.ops += 1
+                if plan.ops > BUDGET:
+                    return plan.chosen
+            nf = plan.used < slots
             if not self._add_single(plan, e, target) and self._may_unblock(plan, pkey):
-                blocked.append((dep_id, e, target))
+                # (deployment's upgrade count, slots were free) when it failed
+                blocked.append((dep_id, e, target, gen.get(dep_id, 0) if nf else -1))
         while blocked:
             added = False
             rest = []
@@ -169,14 +200,21 @@ class ReferenceStrategy:
             if plan.ops > BUDGET:
                 break
             for item in blocked:
-                dep_id, e, target = item
+                dep_id, e, target, g = item
                 mv = moved.get(dep_id)
                 if mv is not None and e.adv.pkey in mv:
                     continue
+                # with a free slot only the deployment's own upgrades can change
+                # the answer of a single upgrade, so one that failed before
+                # with the same upgrades fails again
+                if g >= 0 and g == gen.get(dep_id, 0) and plan.used < slots:
+                    rest.append(item)
+                    continue
+                nf = plan.used < slots
                 if self._add_single(plan, e, target):
                     added = True
                 elif self._may_unblock(plan, e.adv.pkey):
-                    rest.append(item)
+                    rest.append((dep_id, e, target, gen.get(dep_id, 0) if nf else -1))
             blocked = rest
             if added:
                 continue
@@ -206,16 +244,16 @@ class ReferenceStrategy:
             adv = e.adv
             for vk in sorted(plan.groups[pkey]):
                 if vk > vt and not adv.covers(vk):
-                    extra = {pkey: (vk, plan.groups_text[(pkey, vk)])}
                     plan.ops += 1
-                    if plan.holds(dep, extra):
-                        plan.add(dep.id, extra)
+                    text = plan.groups_text[(pkey, vk)]
+                    if plan.holds1(dep, pkey, vk, text):
+                        plan.add(dep.id, {pkey: (vk, text)})
                         return True
             return False
         vk, text = target
-        extra = {pkey: (vk, text)}
-        if plan.allowed(dep, extra):
-            plan.add(dep.id, extra)
+        if plan.used + (1 if pkey[0] == "plain" or vk not in plan.groups.get(pkey, ()) else 0) <= plan.slots \
+                and plan.holds1(dep, pkey, vk, text):
+            plan.add(dep.id, {pkey: (vk, text)})
             return True
         first = True
         for vk, text in closers(plan.state, e.adv, e.vt):
@@ -224,7 +262,7 @@ class ReferenceStrategy:
                 continue
             plan.ops += 1
             extra = {pkey: (vk, text)}
-            if plan.allowed(dep, extra):
+            if plan.used + plan.cost(extra) <= plan.slots and plan.holds1(dep, pkey, vk, text):
                 plan.add(dep.id, extra)
                 return True
         return False
@@ -235,7 +273,7 @@ class ReferenceStrategy:
         upgrades of its deployment would close, such a set with the fewest
         upgrades; True when one was added."""
         state = plan.state
-        for dep_id, e, target in blocked:
+        for dep_id, e, target, _g in blocked:
             if plan.ops > BUDGET:
                 return False
             dep = e.dep
@@ -243,6 +281,10 @@ class ReferenceStrategy:
             mv = plan.moved.get(dep_id)
             if mv is not None and pkey in mv:
                 continue
+            key = (dep_id, e.adv.id)
+            g = plan.gen.get(dep_id, 0)
+            if plan.setfail.get(key) == g:
+                continue          # nothing to find until the deployment's upgrades change
             plan.ops += 1
             full = plan.used >= plan.slots
             if full and pkey[0] == "plain":
@@ -251,49 +293,61 @@ class ReferenceStrategy:
                        if not full or vk in plan.groups.get(pkey, ())]
             if not targets:
                 continue
+            plan.slotcut = False
             found = self._search(plan, dep, pkey, targets)
             if found is not None:
                 plan.add(dep_id, found)
                 return True
+            if plan.ops <= BUDGET and not full and not plan.slotcut:
+                plan.setfail[key] = g
         return False
 
     def _search(self, plan, dep, pkey, targets):
         """Fewest-upgrades set (as {package key: (order key, text)}) that
         moves `pkey` to one of `targets` (oldest first) and that rule 3 allows to
-        be added to the plan together, or None."""
+        be added to the plan together, or None. Among sets of that size, the one
+        taking the fewest slots, then the first found."""
         running = dep.pkgs
         moved = plan.moved.get(dep.id, {})
         limit = 1
         while limit <= len(running):
             seen = set()
+            sols = []
             plan.cut = False
             for vk, text in targets:
-                found = self._dfs(plan, dep, {pkey: (vk, text)}, limit, running, moved, seen)
-                if found is not None:
-                    return found
+                self._dfs(plan, dep, {pkey: (vk, text)}, limit, running, moved, seen, sols)
                 if plan.ops > BUDGET:
-                    return None
+                    break
+            if sols:
+                best = None
+                for cost, sol in sols:
+                    if best is None or cost < best[0]:
+                        best = (cost, sol)
+                return best[1]
             if not plan.cut or plan.ops > BUDGET:
                 return None
             limit += 1
         return None
 
-    def _dfs(self, plan, dep, chosen, limit, running, moved, seen):
+    def _dfs(self, plan, dep, chosen, limit, running, moved, seen, sols):
         plan.ops += NODE_COST
         if plan.ops > BUDGET:
-            return None
+            return
         sig = frozenset((k, v[0]) for k, v in chosen.items())
         if sig in seen:
-            return None
+            return
         seen.add(sig)
-        if plan.used + plan.cost(chosen) > plan.slots:
-            return None
+        c = plan.cost(chosen)
+        if plan.used + c > plan.slots:
+            plan.slotcut = True
+            return
         problem = self._broken(plan, dep, chosen)
         if problem is None:
-            return dict(chosen)
+            sols.append((c, dict(chosen)))
+            return
         if len(chosen) >= limit:
             plan.cut = True
-            return None
+            return
         holder, dkey, lo, hi = problem
         state = plan.state
         options = []
@@ -308,11 +362,8 @@ class ReferenceStrategy:
                 options.append((holder, vk, text))
         for pkg, vk, text in options:
             chosen[pkg] = (vk, text)
-            found = self._dfs(plan, dep, chosen, limit, running, moved, seen)
+            self._dfs(plan, dep, chosen, limit, running, moved, seen, sols)
             del chosen[pkg]
-            if found is not None:
-                return found
-        return None
 
     def _broken(self, plan, dep, chosen):
         """The first requirement left broken once `chosen` joins the plan's

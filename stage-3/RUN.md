@@ -1,12 +1,12 @@
-# Exposure service, stage 2
+# Exposure service, stage 3
 
 Python 3.12, standard library only (no third-party packages, nothing is installed at build or run time).
 
 ## Build and start
 
 ```sh
-docker build -t exposure-stage2 stage-2
-docker run --rm -p 8080:8080 -e PORT=8080 exposure-stage2
+docker build -t exposure-stage3 stage-3
+docker run --rm -p 8080:8080 -e PORT=8080 exposure-stage3
 ```
 
 The service listens on `$PORT` (default 8080). `GET /health` answers `200` once the saved state has been loaded.
@@ -28,18 +28,24 @@ to shut down. To also keep it across `docker rm`, mount a volume: `-v exposure-d
 | `app/eco/` | one module per ecosystem (`plain`, `wren`, `heron`, `crane`): version syntax and order key |
 | `app/state.py`, `app/model.py` | state, exposure index, deterministic transitions |
 | `app/journal.py` | checksummed append-only journal, group commit, torn-tail recovery |
-| `app/transfer.py`, `app/import_stage1.py` | `/_test/export` and `/_test/import` documents; the reader of the stage-1 document |
+| `app/transfer.py`, `app/import_stage1.py` | `/_test/export` and `/_test/import` documents (stage 3 keeps the history behind `as_of`); readers of the stage-2 and stage-1 documents (the `as_of` floor is the highest day the old document records) |
 | `app/dashboard.py` | the dashboard page (inline HTML, CSS and JavaScript, no external host) |
-| `app/planner/` | planner strategies behind one interface; `reference.py` is the stage-2 starting policy (slot sharing, yanks, freezes) and the fallback; `net_new.py` is the default (best net gain per deployment and package, slots counted as plans count them, answers with the reference past an operation budget) |
+| `app/planner/` | planner strategies behind one interface; `reference.py` is the stage-3 starting policy (stage-2 policy with rule 3 on requirements, and the set step for exposures no single upgrade closes) and the default; its work is bounded by a count of operations, past which the plan so far is the answer |
 | `app/server.py`, `app/__main__.py` | HTTP/1.1 server and start-up |
 
 ## Planner configuration
 
-`app/config.py` holds `DEFAULT_STRATEGY = "net_new"`. The environment variable `PLANNER_STRATEGY`
-selects another registered strategy (`PLANNER_STRATEGY=reference` gives the starting policy); an unknown name uses the reference. Plans never depend on the clock.
+`app/config.py` holds `DEFAULT_STRATEGY = "reference"`. The environment variable `PLANNER_STRATEGY`
+selects another registered strategy; an unknown name uses the reference. The stage-2 `net_new` strategy is not
+carried into stage 3: it knows nothing of requirements and could break rule 3. Plans never depend on the clock.
 
 ## Local checks
 
 ```sh
-python -m unittest discover -s stage-2/tests -t stage-2
+python -m unittest discover -s stage-3/tests -t stage-3
 ```
+
+## Stage 3 in short
+
+- Releases may carry `requires`; every exposure carries `via`; `GET /exposures`, `GET /summary` and `GET /deployments/{id}` take `as_of` (answered from history kept in the journal, so it survives restarts).
+- `/_test/import` reads stage-3, stage-2 and stage-1 documents. A stage-2 or stage-1 document has no history before its own highest day, so `as_of` below that day is 422 until the quarter moves on.

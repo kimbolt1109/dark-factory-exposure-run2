@@ -564,4 +564,6 @@ def parse_query(qs):
     out = {}
     for k, vals in parse_qs(qs, keep_blank_values=True).items():
         out[k] = vals[0]
+        if k == "as_of" and len(vals) > 1:
+            out[k] = ""        # a repeated as_of is refused like an empty one
     return out

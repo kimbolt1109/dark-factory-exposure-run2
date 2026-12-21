@@ -32,6 +32,7 @@ class State:
         self.floor = 0           # earliest day as_of may name (an imported document's last day)
         self._graph = {}         # id(pkgs) -> (pkgs, (holders, via))
         self._at = None          # (day, mut, rows) of the last as_of read
+        self.any_reqs = False    # some release carries requirements
         self.dep_exps = {}       # deployment_id -> sorted advisory ids
         self.dep_exps_eco = {e: {} for e in ECOSYSTEMS}
         self.freezes = {}        # deployment_id -> [(from, until)]
@@ -83,6 +84,7 @@ class State:
             rel = self.releases[pkey] = Releases()
         reqs = ()
         if requires:
+            self.any_reqs = True
             out, reqs = v_requirements(requires, pkey[0], pkey[1])
             requires = out
         rel.add(parse_eco(pkey[0], text), text, day, reqs, requires)

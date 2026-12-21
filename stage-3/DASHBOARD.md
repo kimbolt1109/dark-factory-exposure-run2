@@ -1,4 +1,4 @@
-# Dashboard design note (stage 2)
+# Dashboard design note (stage 3, unchanged from stage 2)
 
 `GET /dashboard` serves one self-contained HTML page: inline CSS and JavaScript, no external host, no web fonts, no images.
 The page reads the service itself with `fetch` (`GET /summary`, `GET /exposures?limit=50[&ecosystem=...]`), sending the token
