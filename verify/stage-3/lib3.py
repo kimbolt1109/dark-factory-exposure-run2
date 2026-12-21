@@ -319,6 +319,7 @@ class Model3(Model2):
         self.day = day
         STAT['plans'] += 1
         ups, done = [], set()
+        groups = []
 
         def pair(dep, aid):
             a = self.adv[aid]
@@ -337,6 +338,7 @@ class Model3(Model2):
                     trial = ups + [up]
                     if self.slots_used(trial) <= slots and self.broken(dep, trial) is None:
                         ups.append(up)
+                        groups.append([up])
                         done.add(p)
                         added = True
                         break
@@ -362,10 +364,21 @@ class Model3(Model2):
                 break
             STAT['set_steps'] += 1
             STAT['set_upgrades'] += len(chosen)
+            groups.append(list(chosen))
             for u in chosen:
                 ups.append(u)
                 done.add((u['deployment_id'], (u['ecosystem'], u['package'])))
+        self.last_groups = groups
         return ups
+
+    def policy_groups(self, day, slots):
+        """Plans of both walk modes as lists of groups (a single upgrade, or one set step: members in any order)."""
+        out = []
+        for mode in ('pass', 'restart'):
+            self.plan_policy(day, slots, mode)
+            out.append(self.last_groups)
+        return out
+
 
     def apply(self, ups, day):
         by = {}
@@ -376,3 +389,14 @@ class Model3(Model2):
             cur.update(by[dep])
             self.scan(dep, [(e, p, v) for (e, p), v in sorted(cur.items())], day)
 
+
+def groups_match(ups, groups):
+    """True when `ups` is the groups in order, the members of one group in any order (the spec orders nothing inside a set)."""
+    key = lambda u: (u['deployment_id'], u['ecosystem'], u['package'], u['version'])
+    i = 0
+    for g in groups:
+        part = ups[i:i + len(g)]
+        if sorted(map(key, part)) != sorted(map(key, g)):
+            return False
+        i += len(g)
+    return i == len(ups)

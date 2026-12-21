@@ -109,10 +109,11 @@ class S:
         for b in self.m.check_plan(day, slots, ups):
             ERR.append('%splan day %d slots %d: %s; plan %s' % (label, day, slots, b, json.dumps(ups)))
         if exact:
-            alts = [self.m.plan_policy(day, slots, mode) for mode in ('pass', 'restart')]
-            if ups not in alts:
-                ERR.append('%splan day %d slots %d differs from the stage-3 starting policy: got %s expected %s%s' % (
-                    label, day, slots, json.dumps(ups), json.dumps(alts[0]), '' if alts[0] == alts[1] else ' (or, restarting the walk: %s)' % json.dumps(alts[1])))
+            gal = self.m.policy_groups(day, slots)
+            if not any(lib3.groups_match(ups, g) for g in gal):
+                flat = [[u for g in x for u in g] for x in gal]
+                ERR.append('%splan day %d slots %d differs from the stage-3 starting policy (set members in any order): got %s expected %s%s' % (
+                    label, day, slots, json.dumps(ups), json.dumps(flat[0]), '' if flat[0] == flat[1] else ' (or, restarting the walk: %s)' % json.dumps(flat[1])))
         if expect is not None:
             got = sorted((u['deployment_id'], u['ecosystem'], u['package'], u['version']) for u in ups)
             if got != sorted(expect):

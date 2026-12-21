@@ -334,8 +334,8 @@ def check_s2(base, d):
         m.day = day2 + 2
         for b in m.check_plan(day2 + 2, 4, p3.j['plan']['upgrades']):
             bad('S3-20', 'plan after import: ' + b)
-        alts = [m.plan_policy(day2 + 2, 4, md) for md in ('pass', 'restart')]
-        if p3.j['plan']['upgrades'] not in alts:
+        alts = m.policy_groups(day2 + 2, 4)
+        if not any(lib3.groups_match(p3.j['plan']['upgrades'], g) for g in alts):
             bad('S3-20', 'plan after import differs from the stage-3 starting policy: got %s expected %s' % (json.dumps(p3.j['plan']['upgrades'])[:300], json.dumps(alts[0])[:300]))
     if any(o[0] == 'yank' for o in s['ops']):
         o = next(o for o in s['ops'] if o[0] == 'yank')

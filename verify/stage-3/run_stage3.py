@@ -214,7 +214,7 @@ def main():
             envs = []
             for k, v in (env or {}).items():
                 envs += ['-e', '%s=%s' % (k, v)]
-            docker('run', '-d', '--name', cn, '--network', 'container:' + name, '-v', probes + ':/v:ro', '-v', out + ':/out'] + envs + [PYIMG, 'python', '-I', script, *args])
+            docker(*(['run', '-d', '--name', cn, '--network', 'container:' + name, '-v', probes + ':/v:ro', '-v', out + ':/out'] + envs + [PYIMG, 'python', '-I', script, *args]))
             ack = os.path.join(out, ackname)
             for _ in range(120):
                 if os.path.exists(ack) and os.path.getsize(ack) > 2000:
