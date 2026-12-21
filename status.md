@@ -16,6 +16,7 @@ Clock times are local (KST) on the build machine, Tue 22 Dec 2026.
 ## Stage 2
 - Opened: 03:51 (job message). Ledger ledger/stage-2.md written by 03:52.
 - Handoffs sent: 03:53 (HANDOFF S2 1-4/4; ACKs pending)
+- First revision: c37b61b at 04:12 (builder); verifier run pending
 - First PASS: -
 - BLOCK count: 0
 - Objective round (45 min, 1 round): not started
