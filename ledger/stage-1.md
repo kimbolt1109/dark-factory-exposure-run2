@@ -104,7 +104,7 @@ Rulings (R) are lead decisions for ambiguity; builder and verifier both work fro
 | 46 | §10 `POST /plans` (ops) `{day, slots int 0..1000}` -> 201 `{"plan": {day, slots, upgrades: [{deployment_id, package, version}]}}`. Rules 3 and 4 of §1. | S | `slots` 0 gives an empty list. | PASS 0a2f35b |
 | 47 | §10 One plan per day; a day that already has one = 409 already_planned. | N | After stale_time. | PASS 0a2f35b |
 | 48 | §10 An upgrade closes an exposure when the advisory's ranges do not contain the upgrade's version. A plan changes nothing a deployment runs. | S | The plan call itself raises the highest accepted day to the plan's `day` (201). | PASS 0a2f35b |
-| 49 | §14 R-PLAN reference (the default strategy, to be kept as the fallback): list each open exposure on a deployment whose windows include the plan's day and which some released version newer than the one run would close; rank by weight on the plan's day (highest first), tie: lower `deployment_id`, then lower `advisory_id`; in order, if the plan has no upgrade for that deployment+package yet, add one to the OLDEST released version newer than the one run that lies outside every range of that advisory; stop at `slots` upgrades or the end of the list. | S | Weight uses criticality, exploited and overdue on the plan's day (§11). Upgrades are listed in the order added. | PASS 0a2f35b |
+| 49 | §14 R-PLAN reference (the default strategy, to be kept as the fallback): list each open exposure on a deployment whose windows include the plan's day and which some released version newer than the one run would close; rank by weight on the plan's day (highest first), tie: lower `deployment_id`, then lower `advisory_id`; in order, if the plan has no upgrade for that deployment+package yet, add one to the OLDEST released version newer than the one run that lies outside every range of that advisory; stop at `slots` upgrades or the end of the list. | S | Weight uses criticality, exploited and overdue on the plan's day (§11). Upgrades are listed in the order added. | PASS 4661317 (default planner is net_new; reference is the fallback) |
 
 ## K. Risk and loss (§11)
 
@@ -112,7 +112,7 @@ Rulings (R) are lead decisions for ambiguity; builder and verifier both work fro
 |---|---|---|---|---|
 | 50 | §11 weight = criticality x severity x (10 if exploited_day <= d else 1) x (5 if d > fix_by else 1), criticality as on day d. | S | Exact integers. | PASS 0a2f35b |
 | 51 | §11 `GET /summary` (ops) -> `{day, open_exposures, overdue, exploited_open, risk}` as of the highest accepted day; `risk` = sum of weights of open exposures on that day. | S | `day` = highest accepted day (0 after reset). | PASS 0a2f35b |
-| 52 | §11 A quarter's loss is the sum over its days of weights of exposures holding after that day's plan is carried out. (Objective: lower loss than the starting policy; scored by the supplied function.) | S | Objective only; the default strategy is the reference until lead says otherwise. | PASS 0a2f35b |
+| 52 | §11 A quarter's loss is the sum over its days of weights of exposures holding after that day's plan is carried out. (Objective: lower loss than the starting policy; scored by the supplied function.) | S | Objective only; the default strategy is the reference until lead says otherwise. | PASS 4661317 (default planner is net_new; reference is the fallback) |
 
 ## L. Retries (§12)
 
