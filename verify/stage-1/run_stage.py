@@ -41,6 +41,7 @@ def main():
     ap.add_argument('--skip-heavy', action='store_true')
     ap.add_argument('--rows')
     ap.add_argument('--keep', action='store_true')
+    ap.add_argument('--strategy', default='')
     a = ap.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}', a.rev):
         sys.exit('--rev must be the full 40-hex revision hash')
@@ -93,7 +94,7 @@ def main():
     docker('rm', '-f', name)
     # 4. start
     t_start = time.time()
-    p = docker('run', '-d', '--name', name, '--cpus', '2', '--memory', '3g', '--network', 'none', '-e', 'PORT=%d' % PORT, img)
+    p = docker(*(['run', '-d', '--name', name, '--cpus', '2', '--memory', '3g', '--network', 'none', '-e', 'PORT=%d' % PORT] + (['-e', 'PLANNER_STRATEGY=' + a.strategy] if a.strategy else []) + [img]))
     if p.returncode:
         block('docker run failed: ' + (p.stdout + p.stderr)[-400:])
         return finish(summary, base, say)
@@ -109,7 +110,7 @@ def main():
     def heavy(profile):
         docker('rm', '-f', 'hv-%s' % rev8)
         cmd = ['run', '--rm', '--name', 'hv-%s' % rev8, '--network', 'container:' + name, '-v', probes + ':/p:ro', '-v', out + ':/out', PYIMG,
-               'python', '-I', '/p/heavy.py', '--base', 'http://127.0.0.1:%d' % PORT, '--profile', profile, '--out', '/out/heavy-%s.json' % profile]
+               'python', '-I', '/p/heavy.py', '--base', 'http://127.0.0.1:%d' % PORT, '--profile', profile, '--out', '/out/heavy-%s.json' % profile] + (['--candidate'] if a.strategy else [])
         return docker(*cmd, timeout=3600)
 
     def wait_healthy(label):
@@ -189,7 +190,7 @@ def main():
     say('--- restart phases failures: %d' % len(rs['failures']))
 
     # 7. all rows
-    args = ['--folder', '/svc', '--heavy-result', '/out/heavy.json', '--phase-result', '/out/restart.json', '--json', '/out/rows.json']
+    args = (['--candidate'] if a.strategy else []) + ['--folder', '/svc', '--heavy-result', '/out/heavy.json', '--phase-result', '/out/restart.json', '--json', '/out/rows.json']
     if a.rows:
         args += ['--rows', a.rows]
     t = time.time()

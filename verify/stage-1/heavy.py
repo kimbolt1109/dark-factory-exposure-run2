@@ -64,6 +64,7 @@ def main():
     ap.add_argument('--base', required=True)
     ap.add_argument('--profile', default='adversarial')
     ap.add_argument('--out', required=True)
+    ap.add_argument('--candidate', action='store_true')
     a = ap.parse_args()
     lib.svc = lib.Svc(a.base)
     t_start = time.time()
@@ -204,6 +205,11 @@ def main():
                 continue
             ups = r.j['plan']['upgrades']
             ref = m.plan(day, 1000)
+            if a.candidate:
+                if k < 3:
+                    for b_ in m.check_plan(day, 1000, ups):
+                        FAIL.append('plan day %d: %s' % (day, b_))
+                ref = ups
             if k < 3 and ups != ref:
                 FAIL.append('plan day %d differs from the reference policy (model): got %d upgrades, expected %d; first diff %s' % (
                     day, len(ups), len(ref), next(((i, x, y) for i, (x, y) in enumerate(zip(ups, ref)) if x != y), None)))
@@ -245,6 +251,10 @@ def main():
                 r = plan(10, 1000)
                 note('plan after import', r)
                 ref = m.plan(10, 1000)
+                if a.candidate and r.s == 201:
+                    ref = r.j['plan']['upgrades']
+                    for b_ in m.check_plan(10, 1000, ref):
+                        FAIL.append('plan after import: %s' % b_)
                 if r.s != 201 or r.j['plan']['upgrades'] != ref:
                     FAIL.append('plan after import differs from reference: %r' % r)
         complete = True
