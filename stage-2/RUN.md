@@ -30,13 +30,13 @@ to shut down. To also keep it across `docker rm`, mount a volume: `-v exposure-d
 | `app/journal.py` | checksummed append-only journal, group commit, torn-tail recovery |
 | `app/transfer.py`, `app/import_stage1.py` | `/_test/export` and `/_test/import` documents; the reader of the stage-1 document |
 | `app/dashboard.py` | the dashboard page (inline HTML, CSS and JavaScript, no external host) |
-| `app/planner/` | planner strategies behind one interface; `reference.py` is the stage-2 starting policy (slot sharing, yanks, freezes) and the default |
+| `app/planner/` | planner strategies behind one interface; `reference.py` is the stage-2 starting policy (slot sharing, yanks, freezes) and the fallback; `net_new.py` is the default (best net gain per deployment and package, slots counted as plans count them, answers with the reference past an operation budget) |
 | `app/server.py`, `app/__main__.py` | HTTP/1.1 server and start-up |
 
 ## Planner configuration
 
-`app/config.py` holds `DEFAULT_STRATEGY = "reference"`. The environment variable `PLANNER_STRATEGY`
-selects another registered strategy; an unknown name uses the reference. Plans never depend on the clock.
+`app/config.py` holds `DEFAULT_STRATEGY = "net_new"`. The environment variable `PLANNER_STRATEGY`
+selects another registered strategy (`PLANNER_STRATEGY=reference` gives the starting policy); an unknown name uses the reference. Plans never depend on the clock.
 
 ## Local checks
 

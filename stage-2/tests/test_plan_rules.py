@@ -3,7 +3,8 @@ import random
 import unittest
 
 from app.eco import parse
-from app.planner import REFERENCE
+from app.planner import REFERENCE, NET_NEW
+from app.planner import net_new as net_new_mod
 from app.state import State
 
 
@@ -48,14 +49,16 @@ def build(rnd):
 
 
 class PlanRules(unittest.TestCase):
+    strategy = REFERENCE
+
     def test_random_worlds(self):
         rnd = random.Random(11)
         for trial in range(150):
             st = build(rnd)
             day = rnd.randrange(0, 21)
             slots = rnd.randrange(0, 7)
-            plan = REFERENCE.plan(st, day, slots)
-            self.assertEqual(plan, REFERENCE.plan(st, day, slots))
+            plan = self.strategy.plan(st, day, slots)
+            self.assertEqual(plan, self.strategy.plan(st, day, slots))
             used = set()
             pairs = set()
             for dep_id, eco, p, text in plan:
@@ -85,6 +88,32 @@ class PlanRules(unittest.TestCase):
                     closing = [r for r in rel.vers if r > e.vt and r not in rel.yanked
                                and not e.adv.covers(r)]
                     self.assertEqual(closing, [], (trial, dep_id, adv_id, plan))
+
+
+class NetNewPlanRules(PlanRules):
+    strategy = NET_NEW
+
+    def test_budget_falls_back_to_reference(self):
+        rnd = random.Random(5)
+        old = net_new_mod.BUDGET
+        net_new_mod.BUDGET = 0
+        try:
+            for _ in range(40):
+                st = build(rnd)
+                day, slots = rnd.randrange(0, 21), rnd.randrange(0, 7)
+                got = NET_NEW.plan(st, day, slots)
+                self.assertEqual(got, REFERENCE.plan(st, day, slots))
+        finally:
+            net_new_mod.BUDGET = old
+
+    def test_beats_nothing_it_should_not_and_closes_something(self):
+        rnd = random.Random(21)
+        for _ in range(60):
+            st = build(rnd)
+            day, slots = rnd.randrange(0, 21), rnd.randrange(1, 7)
+            ref = REFERENCE.plan(st, day, slots)
+            got = NET_NEW.plan(st, day, slots)
+            self.assertEqual(bool(ref), bool(got))
 
 
 if __name__ == "__main__":
