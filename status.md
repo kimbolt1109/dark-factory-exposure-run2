@@ -16,8 +16,8 @@ Clock times are local (KST) on the build machine, Tue 22 Dec 2026.
 ## Stage 2
 - Opened: 03:51 (job message). Ledger ledger/stage-2.md written by 03:52.
 - Handoffs sent: 03:53 (HANDOFF S2 1-4/4; ACKs pending)
-- First revision: c37b61b at 04:12 (builder); verifier run pending
+- First revision: c37b61b at 04:12 (builder); verifier run 04:18-05:28 -> BLOCK at 05:28 (export typical 0.55 s vs stage 1 0.2 s, plan and import slower; freeze body id validation). Fix cycle 1 opened 05:28.
 - First PASS: -
-- BLOCK count: 0
+- BLOCK count: 1 (c37b61b)
 - Objective round (45 min, 1 round): not started
 - Accepted revision: -
