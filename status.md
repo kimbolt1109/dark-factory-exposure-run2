@@ -26,3 +26,4 @@ Clock times are local (KST) on the build machine, Tue 22 Dec 2026.
 
 ## Stage 3
 - Opened: 07:40 (job message at about 07:37). Spec read and ledger `ledger/stage-3.md` (S3-0..S3-26, rulings R-DEFAULT3, R-ORDER3, R-HIST, R-FOLDER3) written before the handoffs. Objective work: up to 2 rounds of 60 minutes after the PASS; write turn for metrics if the kept strategy's mean score stays under 60 with >= 30 minutes of objective time left.
+- Handoffs 07:41; ACKs metrics 07:50, verifier 07:52, builder 08:03 (lead asked once 08:01). First revision 8b02576a7c7c32d394c378d562cfd8f69496a3c2 delivered 08:31 (builder's supplied stage check b3-run1 08:26-08:29: stages 1-3 pass). Passed to the verifier 08:32. Builder disclosure: planner operation bound can cut a plan at the adversarial profile.
