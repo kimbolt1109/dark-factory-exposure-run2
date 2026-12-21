@@ -720,7 +720,7 @@ def p25():
     ok(advget('A1').s == 404, 'old advisory gone')
     want(plan(0, 1), 201, what='plan after reset (no already_planned)')
     want(toks({'role': 'feed', 'token': 'replfeedaa', 'day': 0}), 200, what='token history after reset is only reset tokens')
-    want(rel('libz', '1.0.0', 0), 201, what='old release gone after reset')
+    want(rel('libz', '1.0.0', 0, tok='replfeedaa'), 201, what='old release gone after reset')
     reset(world(ops_token='opstokaaa'))
     k = 'resetkeyaa%d' % RUNID
     want(call('POST', '/releases', {'package': 'rk', 'version': '1.0.0', 'day': 1}, token=F, key=k), 201)
@@ -861,7 +861,7 @@ def p29():
     r = toks({'role': 'feed', 'token': 'x' * 256, 'day': 15})
     ok(r.s == 200, '256-char token should be valid: %r' % r)
     ok(rel('p2', '1.0.0', 16, tok='x' * 256).s == 201, 'the 256-char token works')
-    ok(is_err(call('POST', '/tokens', {'team_id': 't1', 'token': 'zzzzzz', 'day': 16}, token=T1), 403, 'forbidden'), 'team on /tokens')
+    ok(is_err(call('POST', '/tokens', {'team_id': 't1', 'token': 'zzzzzz', 'day': 16}, token='newteamaa'), 403, 'forbidden'), 'team on /tokens: %r' % call('POST', '/tokens', {'team_id': 't1', 'token': 'zzzzzy', 'day': 16}, token='newteamaa'))
     # replay does not re-run
     k = 'tokkeyaa%d' % RUNID
     b = {'role': 'scanner', 'token': 'scanreplaya', 'day': 17}
@@ -1433,15 +1433,15 @@ def p53():
     reset()
     adv('KA', 'kp', [{'introduced': None, 'fixed': None}], day=0)
     d = 1
-    for name, path, tk, fn in KEYED:
+    for idx, (name, path, tk, fn) in enumerate(KEYED):
         d += 1
         for label, hdr in (('missing', {'Idempotency-Key': None}), ('empty', {'Idempotency-Key': ''}), ('201 chars', {'Idempotency-Key': 'k' * 201}),
                            ('control char', {'Idempotency-Key': 'ab\x01cd'})):
             r = call('POST', path, fn(d), token=tk, key=None, headers=hdr)
             ok(is_err(r, 422, 'validation_failed'), '%s with %s key expected 422 got %r' % (name, label, r))
-        r = call('POST', path, fn(d), token=tk, key='k' * 200)
+        r = call('POST', path, fn(d), token=tk, key=chr(65 + idx) * 200)
         ok(r.s in (200, 201), '%s with a 200-char key expected success got %r' % (name, r))
-        r = call('POST', path, fn(d), token=tk, key=chr(97 + d))
+        r = call('POST', path, fn(d), token=tk, key=chr(97 + idx))
         ok(r.s in (200, 201, 409) and r.code() not in ('idempotency_key_reuse',), '%s with a 1-char key rejected: %r' % (name, r))
     ok(call('POST', '/_test/reset', world(), key=None).s == 204, 'reset needs no key')
     ok(call('GET', '/summary', token=O, key=None).s == 200, 'GET needs no key')
