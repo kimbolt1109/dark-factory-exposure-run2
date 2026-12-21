@@ -99,6 +99,7 @@ def main():
         return finish(summary, base, say)
 
     def probe_container(args, label, timeout=3000, detach=False):
+        label = re.sub(r'[^A-Za-z0-9]', '', label)
         cmd = ['run'] + (['-d'] if detach else ['--rm']) + ['--name', 'pr-%s-%s' % (rev8, label), '--network', 'container:' + name,
                '-v', probes + ':/p:ro', '-v', out + ':/out', '-v', folder + ':/svc:ro', PYIMG, 'python', '-I', '/p/probes.py',
                '--base', 'http://127.0.0.1:%d' % PORT, '--out', '/out'] + args
@@ -115,7 +116,7 @@ def main():
         t = time.time()
         p = probe_container(['--phase', 'wait'], 'w' + label, timeout=200)
         dt = time.time() - t
-        say('--- %s: wait for first healthy response: %.1fs (includes container start) rc=%d %s' % (label, dt, p.returncode, p.stdout.strip()[-200:]))
+        say('--- %s: wait for first healthy response: %.1fs (includes container start) rc=%d %s %s' % (label, dt, p.returncode, p.stdout.strip()[-200:], p.stderr.strip()[-300:]))
         return p.returncode == 0, dt
 
     healthy, dt = wait_healthy('initial start')
