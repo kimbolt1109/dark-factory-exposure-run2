@@ -4,7 +4,7 @@ Clock times are local (KST) from the build machine.
 
 ## Stage 1
 - Opened: 02:29
-- Handoffs sent: (pending)
+- Handoffs sent: 02:38 (HANDOFF 1-4/4 to builder, verifier, metrics; ACKs pending)
 - First PASS: -
 - BLOCK count: 0
 - Fix cycles: (none yet)
