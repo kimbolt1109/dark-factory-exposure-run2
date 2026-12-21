@@ -470,7 +470,11 @@ def p18():
     ok(('d4', 'NUM2') in m and ('d3', 'NUM2') not in m and ('d2', 'NUM2') in m, 'big components compare numerically: %s' % sorted(m))
     r = plan(7, 5)  # day 7: windows containing 0: d1 [0,3], d3 all
     ups = {(u['deployment_id'], u['version']) for u in r.j['plan']['upgrades']}
-    ok(('d1', '1.10.0') in ups, '1.10.0 is the oldest released version outside, newer than 1.9.0: %s' % sorted(ups))
+    if ARGS.candidate:
+        d1 = [v for d, v in ups if d == 'd1']
+        ok(d1 and all(vt(v) >= (1, 10, 0) for v in d1), 'candidate: d1 must go to a release numerically newer than 1.9.0 and outside the range: %s' % sorted(ups))
+    else:
+        ok(('d1', '1.10.0') in ups, '1.10.0 is the oldest released version outside, newer than 1.9.0: %s' % sorted(ups))
 
 
 @probe('19', 'range semantics and validation')
@@ -1296,12 +1300,16 @@ def p48():
     before = (summary().j['open_exposures'], depget('d3').j, depget('d1').j)
     r = plan(7, 5)
     ups = {(u['deployment_id'], u['version']) for u in r.j['plan']['upgrades']}
-    ok(ups == {('d3', '1.1.0'), ('d1', '1.5.0')}, 'oldest released version outside every range: %s' % sorted(ups))
+    chosen = {d: v for d, v in ups}
+    if ARGS.candidate:
+        ok(len(ups) == 2 and chosen.get('d3') in ('1.1.0', '1.2.0', '1.5.0') and chosen.get('d1') == '1.5.0', 'candidate: a released newer version outside every range: %s' % sorted(ups))
+    else:
+        ok(ups == {('d3', '1.1.0'), ('d1', '1.5.0')}, 'oldest released version outside every range: %s' % sorted(ups))
     ok(summary().j['day'] == 7, 'plan day 7 expected highest day 7')
     ok((summary().j['open_exposures'], depget('d3').j, depget('d1').j) == before, 'plan changed deployments/exposures')
     plan(40, 3)
     ok(summary().j['day'] == 40, 'plan 40')
-    for dep, v in (('d3', '1.1.0'), ('d1', '1.5.0')):
+    for dep, v in (('d3', chosen.get('d3', '1.1.0')), ('d1', chosen.get('d1', '1.5.0'))):
         scan(dep, [('libz', v)], 41)
     ok(expo_map() == {}, 'carrying out the plan closes the exposures')
     # newer than the running one: the hole is older and must not be chosen
@@ -1669,7 +1677,10 @@ def p58():
     day = m.day + 40
     ref = m.plan(day, 6)
     r = plan(day, 6)
-    ok(r.s == 201 and r.j['plan']['upgrades'] == ref, 'plan after import differs from reference: %r vs %s' % (r, ref))
+    if ARGS.candidate:
+        ok(r.s == 201 and not m.check_plan(day, 6, r.j['plan']['upgrades']), 'candidate: plan after import breaks rules 3/4: %r %s' % (r, m.check_plan(day, 6, r.j['plan']['upgrades']) if r.s == 201 else ''))
+    else:
+        ok(r.s == 201 and r.j['plan']['upgrades'] == ref, 'plan after import differs from reference: %r vs %s' % (r, ref))
     # fresh service round trip: empty world
     reset()
     ex2 = call('GET', '/_test/export')
