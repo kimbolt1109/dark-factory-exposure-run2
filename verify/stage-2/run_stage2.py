@@ -41,6 +41,7 @@ def main():
     ap.add_argument('--skip-heavy', action='store_true')
     ap.add_argument('--candidate-probes', action='store_true')
     ap.add_argument('--strategy', default='')
+    ap.add_argument('--planner-env', default='', help='sets PLANNER_STRATEGY in the container but keeps the exact-policy probes (use with reference)')
     ap.add_argument('--s2-rows')
     ap.add_argument('--skip', default='', help='comma list: heavy,restart,s1rows,upgrade,dash')
     a = ap.parse_args()
@@ -97,7 +98,7 @@ def main():
     docker('rm', '-f', name)
     t_start = time.time()
     p = docker(*(['run', '-d', '--name', name, '--cpus', '2', '--memory', '3g', '--network', 'none', '-e', 'PORT=%d' % PORT] +
-                 (['-e', 'PLANNER_STRATEGY=' + a.strategy] if a.strategy else []) + [img]))
+                 (['-e', 'PLANNER_STRATEGY=' + (a.strategy or a.planner_env)] if (a.strategy or a.planner_env) else []) + [img]))
     if p.returncode:
         block('docker run failed: ' + (p.stdout + p.stderr)[-400:])
         return finish(summary, base, say)
@@ -145,7 +146,7 @@ def main():
     h2 = {'complete': True, 'failures': [], 'warnings': []}
     if not a.skip_heavy and 'heavy' not in skip:
         for prof in ('typical', 'adversarial'):
-            for tag, script, res, extra in (('s1', '/v/stage-1/heavy.py', h1, ['--strip-plain'] + cand), ('s2', '/v/stage-2/heavy2.py', h2, [])):
+            for tag, script, res, extra in (('s1', '/v/stage-1/heavy.py', h1, ['--strip-plain'] + cand), ('s2', '/v/stage-2/heavy2.py', h2, cand)):
                 t = time.time()
                 fn = 'heavy-%s-%s.json' % (tag, prof)
                 p = probe_container(script, ['--base', 'http://127.0.0.1:%d' % PORT, '--profile', prof, '--out', '/out/' + fn] + extra, 'hv%s%s' % (tag, prof), timeout=3600)
@@ -241,7 +242,7 @@ def main():
         p = probe_container('/v/stage-2/upgrade2.py', ['--phase', 'drive', '--base', 'http://127.0.0.1:%d' % PORT, '--dir', '/out'], 'updrive', target=n1, timeout=900)
         say('--- upgrade drive rc=%d %s %s' % (p.returncode, p.stdout.strip()[-500:], p.stderr.strip()[-300:]))
         docker('rm', '-f', n1)
-        p = probe_container('/v/stage-2/upgrade2.py', ['--phase', 'check', '--base', 'http://127.0.0.1:%d' % PORT, '--dir', '/out'], 'upcheck', timeout=900)
+        p = probe_container('/v/stage-2/upgrade2.py', ['--phase', 'check', '--base', 'http://127.0.0.1:%d' % PORT, '--dir', '/out'] + cand, 'upcheck', timeout=900)
         say('--- upgrade check rc=%d\n%s %s' % (p.returncode, p.stdout.strip()[-1800:], p.stderr.strip()[-300:]))
 
     # ---- dashboard + published port (bridge network, outbound allowed only because the browser needs a reachable port)
@@ -275,8 +276,7 @@ def main():
     docker('rm', '-f', name + '-br')
 
     # ---- stage-2 rows
-    args = cand and [] or []
-    args = ['--folder', '/svc', '--heavy-result', '/out/heavy2.json', '--phase-result', '/out/restart2.json', '--s1-result', '/out/rows1.json',
+    args = cand + ['--folder', '/svc', '--heavy-result', '/out/heavy2.json', '--phase-result', '/out/restart2.json', '--s1-result', '/out/rows1.json',
             '--upgrade-result', '/out/upgrade.json', '--dash-result', '/out/dash.json', '--json', '/out/rows2.json']
     if a.s2_rows:
         args += ['--rows', a.s2_rows]

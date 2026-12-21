@@ -19,6 +19,7 @@ from lib import F, SC, O, T1, T2, ERR, call, world, reset, summary, scrub, strip
 from lib2 import Model2, rel2, adv2, scan2, yank, freeze, all_exposures2  # noqa: E402
 
 FAIL = []
+CAND = False
 LOG = []     # every POST: method, path, body, token, key, status, text
 OPS = []     # model ops
 
@@ -247,7 +248,7 @@ def check(base, d, results):
             rows['S2-27'].append('plan after import %r' % pr)
             continue
         ups = pr.j['plan']['upgrades']
-        if ups != ref:
+        if ups != ref and not CAND:
             rows['S2-27'].append('plan after import differs from the stage-2 reference policy: got %s expected %s' % (json.dumps(ups)[:300], json.dumps(ref)[:300]))
         for b in m.check_plan(dday, 3, ups):
             rows['S2-27'].append('plan after import: ' + b)
@@ -348,7 +349,10 @@ def main():
     ap.add_argument('--phase', required=True)
     ap.add_argument('--base', required=True)
     ap.add_argument('--dir', required=True)
+    ap.add_argument('--candidate', action='store_true')
     a = ap.parse_args()
+    global CAND
+    CAND = a.candidate
     try:
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     except Exception:

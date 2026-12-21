@@ -29,6 +29,7 @@ import vtables  # noqa: E402
 
 PROBES = []
 ARGS = None
+CAND = False   # candidate planner: rules 3/4 invariants instead of the exact reference policy
 
 
 def probe(row, title):
@@ -602,15 +603,23 @@ def s2_19():
     for slots in (1, 2, 3):
         ref = m.plan(7 + 7 * slots, slots)
         r = lib.plan(7 + 7 * slots, slots)
-        ok(r.s == 201 and r.j['plan']['upgrades'] == ref, 'slots %d: got %s expected %s' % (slots, r.j and r.j['plan']['upgrades'], ref))
+        if CAND:
+            ok(r.s == 201 and not m.check_plan(7 + 7 * slots, slots, r.j['plan']['upgrades']), 'slots %d: plan breaks rules 3/4: %r %s' % (slots, r, r.s == 201 and m.check_plan(7 + 7 * slots, slots, r.j['plan']['upgrades'])))
+        else:
+            ok(r.s == 201 and r.j['plan']['upgrades'] == ref, 'slots %d: got %s expected %s' % (slots, r.j and r.j['plan']['upgrades'], ref))
+    if CAND:
+        for slots in (1, 2, 3):
+            r = lib.plan(7 + 7 * (4 + slots), slots)
+            ok(r.s == 201 and not m.check_plan(7 + 7 * (4 + slots), slots, r.j['plan']['upgrades']), 'candidate slots %d: %r' % (slots, r))
     # hand-derived: slots=1, e1 (weight highest) takes 1.5 via P; e2, e3 need 2.0 which is a new slot: passed over
-    r = lib.plan(7 + 7 * 4, 1)
-    ok([(u['deployment_id'], u['version']) for u in r.j['plan']['upgrades']] == [('e1', '1.5')], 'hand-derived slots=1: %r' % r)
-    r = lib.plan(7 + 7 * 5, 2)
-    ok([(u['deployment_id'], u['version']) for u in r.j['plan']['upgrades']] == [('e1', '1.5'), ('e2', '2.0'), ('e3', '2.0')], 'hand-derived slots=2 (e3 joins the slot of e2): %r' % r)
+    if not CAND:
+        r = lib.plan(7 + 7 * 4, 1)
+        ok([(u['deployment_id'], u['version']) for u in r.j['plan']['upgrades']] == [('e1', '1.5')], 'hand-derived slots=1: %r' % r)
+        r = lib.plan(7 + 7 * 5, 2)
+        ok([(u['deployment_id'], u['version']) for u in r.j['plan']['upgrades']] == [('e1', '1.5'), ('e2', '2.0'), ('e3', '2.0')], 'hand-derived slots=2 (e3 joins the slot of e2): %r' % r)
     bad = []
     for seed in (521, 522, 523, 524, 525, 526, 527, 528, 529, 530):
-        p, _, _ = run_random2(seed, checks=('state', 'inv', 'exact'), steps=30)
+        p, _, _ = run_random2(seed, checks=('state', 'inv') if CAND else ('state', 'inv', 'exact'), steps=30)
         bad.extend(p)
     ok(not bad, 'random worlds vs the stage-2 reference policy: %s' % bad[:4])
 
@@ -970,8 +979,11 @@ def main():
     ap.add_argument('--upgrade-result', dest='upgrade_result')
     ap.add_argument('--dash-result', dest='dash_result')
     ap.add_argument('--phase')
+    ap.add_argument('--candidate', action='store_true')
     ap.add_argument('--out', default='.')
     ARGS = ap.parse_args()
+    global CAND
+    CAND = ARGS.candidate
     try:
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     except Exception:
