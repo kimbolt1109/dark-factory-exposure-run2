@@ -29,6 +29,13 @@ PROFILES = ("default", "largest")
 
 def make(seed: int, profile: str) -> dict:
     """The supplied generator at its default size, or at the largest size spec §2 allows."""
+    if STAGE == 3:
+        if profile in sim.PROFILES:
+            return sim.make_quarter(seed, profile=profile)
+        if profile == "default":
+            return sim.make_quarter(seed)
+        kind = profile.split(":")[-1]
+        return sim.make_quarter(seed, **sim.largest(kind), profile=kind)
     if profile == "default":
         return sim.make_quarter(seed)
     if profile == "largest":
