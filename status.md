@@ -54,3 +54,5 @@ Clock times are local (KST) on the build machine, Tue 22 Dec 2026.
 - Opened: 15:34 (job message about 15:33; machine date). Spec read, ledger `ledger/stage-4.md` written (S4-0..S4-34, rulings R-DEFAULT4, R-ORDER4, R-HIST4, R-FOLDER4, R-TIME4) before the handoffs. Finish time 22:00 by `date`; objective work up to 5 rounds of 60 minutes after the PASS; write turn for metrics if the kept strategy's mean score stays below 60 and at least 30 minutes of objective time remain.
 
 - 16:17 builder REVISION 1 c8281c367f4f71fb7324d8337dce7df6175729bf (stage 4 first revision); 16:18 verification requested (verifier).
+
+- 17:18 verifier FINDING 1 on c8281c3 (known reads at the data maximum, S4-3: first touch of a distinct known day 0.4-0.57 s at 178k exposures); builder reproduced it and fixes (fix cycle 1 started, builder message 17:25). No verdict yet on c8281c3.
