@@ -1,0 +1,10 @@
+/* Lights-off machine green; colour is only ever a signal. */
+:root{
+  --f:"Bahnschrift","DIN Alternate","DIN 2014","Barlow","Segoe UI",system-ui,sans-serif;
+  --m:"Cascadia Mono","Consolas",ui-monospace,monospace;
+}
+.dark{--ground:#0F2E28;--lane:#173C34;--ink:#EAF3E8;--dim:#93B5A8;--rule:#2B574C;--tick:#CFE6D8;--link:#EAF3E8;
+  --human:#FFBE2E;--human-ink:#FFBE2E;--block:#FF5B3A;--block-ink:#FF8A70;--pass:#6FE0A0;--pass-ink:#8CEBB4}
+.light{--ground:#E4ECE2;--lane:#D3DFD1;--ink:#11271F;--dim:#4A6459;--rule:#B5C8B8;--tick:#24493D;--link:#11271F;
+  --human:#E9A200;--human-ink:#8A5A00;--block:#C92F14;--block-ink:#B02A12;--pass:#12824C;--pass-ink:#0E6C3F}
+.dark,.light{background:var(--ground);color:var(--ink);font-family:var(--f)}

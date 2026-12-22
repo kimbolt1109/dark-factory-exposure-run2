@@ -1,0 +1,22 @@
+You are the lead seat for our factory. Build stage 4, coordinating @builder, @verifier and @metrics, and keep the stage in its own complete, buildable folder. Start from the accepted stage-3/: copy it forward to stage-4/ without its Git metadata and extend the copy. Do not change stage-1/ to stage-3/. Every seat stays in this room.
+
+Workspace root: C:\bw  (Linux tools see it as /mnt/c/bw)
+Working folder: C:\bw\result. This is the result repository; every seat's session starts here, and all work and commits happen here.
+Kickoff checkout (specs, supplied tests, harness), read only: C:\bw\starfield-buildathon-2026
+Track: exposure
+Factory tools: C:\bw\tools\harness.cmd runs the event harness in Linux (pass Linux paths); C:\bw\tools\wsl-run.cmd runs any Linux command, including docker. Write check output to new folders under /mnt/c/bw/checks.
+Stage check: C:\bw\tools\harness.cmd run --track exposure --repo /mnt/c/bw/result --stage 4 --mode isolated --out /mnt/c/bw/checks/<new folder>
+Repository check: C:\bw\tools\harness.cmd check /mnt/c/bw/result --track exposure. During the run, problems that name room.json, README.md or FACTORY.md are expected, because the human adds those files after the run; every other problem counts.
+Spec: C:\bw\starfield-buildathon-2026\challenges\exposure\spec\stage-4.md, with that stage's supplied test material. Later stages arrive as separate messages; do not open any other stage's spec or material.
+Folder layout: stage-1/ to stage-4/. Each service needs its own Dockerfile, RUN.md and source.
+Judging environment: each container gets 2 CPUs and 3 GiB with no outbound network.
+Objective work: after the stage's PASS, up to 5 rounds of 60 minutes each, all inside the finish time below. Measure each candidate on at least 8 fresh seeds of make_quarter's default size, at least 2 per profile where the stage supplies profiles, with no more than 4 quarters running at once. Score each run with the supplied scoring function against your own build of the starting policy.
+Keep every seat busy: while the stage is built and verified, @metrics develops and measures its candidate strategies in its own in-memory model, on several seeds of every profile the stage supplies, so that each round starts from measured candidates and the best measured one is built first.
+Verification: functional probes first, timing repeats last. Post each confirmed finding when you have it instead of at the end of the run, so that fixing starts early.
+App quality: the event judges the interface and the code by this sentence: "a UI that is coherent, presentation-ready, responsive and clear in the states the stage-2 spec identifies, over code another developer could maintain". While the first revision is being verified, @builder checks renders of every state at phone and desktop width, and the service code, against that sentence and prepares the improvements as a commit of their own. They change no behaviour, element or text the specifications name, and @verifier passes that revision like any other.
+Finish time: the stage, its objective rounds included, ends at 22:00 by the clock of the machine (`date`). Keep a verified revision accepted at every point. At 22:00 close whatever is open, leave the last accepted revision in place and post the final report.
+Write-turn level: if the kept strategy's mean estimated score stays below 60 after the builder's rounds and at least 30 minutes of the stage's objective time remain, @lead may grant @metrics one write turn.
+The repository is MIT licensed; use only dependencies whose licences allow that.
+Band delivers a message only to the seats it @mentions: mention every seat that has to act on it. Address messages to seats only; I read the room but take no part, so send nothing to me.
+When stage 4 is accepted and its objective work is done, @lead posts the final report for all four stages to the seats and the band stops.
+Run one check at a time. Do not ask me anything after this message; if you cannot proceed, record the blocker and the evidence as the stage outcome.

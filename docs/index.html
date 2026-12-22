@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read the room</title>
+<meta name="description" content="Every message and tool call of the Band room that built this repository, on one timeline.">
+<link rel="stylesheet" href="theme.css">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;font-size:16px;line-height:1.5}
+header{padding:22px 28px 10px;flex:none}
+h1{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+header p{margin-top:6px;max-width:78ch;color:var(--dim)}
+header a{color:inherit}
+.show{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:14px}
+.show button{font:inherit;color:var(--dim);background:none;border:0;border-bottom:3px solid transparent;padding:4px 0;cursor:pointer;min-height:32px}
+.show button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+.show button:hover{color:var(--ink)}
+:focus-visible{outline:3px solid var(--human);outline-offset:2px}
+#floor{position:relative;cursor:pointer;touch-action:pan-y;margin-top:4px}
+#floor svg{display:block;width:100%}
+#head,#hover{position:absolute;top:0;bottom:22px;width:2px;background:var(--ink);pointer-events:none}
+#hover{opacity:.45}
+#at{position:absolute;bottom:0;transform:translateX(-50%);font-size:13px;background:var(--ground);padding:0 6px;pointer-events:none;white-space:nowrap}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,380px) 1fr}
+#list{overflow:auto;border-right:1px solid var(--rule);list-style:none;padding:0}
+#list button{display:grid;grid-template-columns:52px 1fr;gap:0 10px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--rule);padding:9px 16px 9px 28px;cursor:pointer}
+#list button:hover{background:var(--lane)}
+#list button[aria-current=true]{background:var(--ink);color:var(--ground)}
+#list time{color:var(--dim);font-variant-numeric:tabular-nums}
+#list button[aria-current=true] time,#list button[aria-current=true] .first{color:inherit;opacity:.8}
+#list .first{grid-column:2;color:var(--dim);font-size:14px;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#list button[aria-current=true] .sig{color:inherit}
+#msg{overflow:auto;padding:22px 32px 60px}
+#msg h2{font-size:22px;line-height:1.25;font-weight:650}
+#msg .meta{color:var(--dim);margin:4px 0 18px}
+#msg pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-width:88ch}
+#msg a{color:inherit;font-family:var(--m);font-size:.9em}
+.step{display:flex;gap:18px;margin-bottom:14px}
+.step button{font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--dim);padding:2px 0;cursor:pointer;min-height:32px}
+.step button:disabled{opacity:.35;cursor:default}
+.sig{font-weight:650}
+.sig.block,.sig.pass,.sig.accept,.sig.human{color:var(--c)}
+.sig.block{--c:var(--block-ink)}.sig.pass,.sig.accept{--c:var(--pass-ink)}.sig.human{--c:var(--human-ink)}
+.sig.block::before,.sig.pass::before,.sig.accept::before{content:"";display:inline-block;width:.62em;height:.62em;margin-right:.4em;background:currentColor}
+.sig.pass::before{border-radius:50%}.sig.accept::before{transform:rotate(45deg) scale(.84)}
+@media (max-width:760px){
+  html,body{height:auto}
+  header{padding:18px 16px 8px} h1{font-size:25px}
+  main{display:block}
+  #list{max-height:300px;border-right:0;border-bottom:3px solid var(--ink)}
+  #list button{padding-left:16px}
+  #msg{padding:18px 16px 48px;overflow:visible}
+}
+</style>
+</head>
+<body class="light">
+<header class="dark">
+  <h1>Read the room</h1>
+  <p id="lead">Loading the run.</p>
+  <div class="show" role="group" aria-label="Which messages to list"></div>
+  <div id="floor"></div>
+</header>
+<main>
+  <ol id="list" aria-label="Messages"></ol>
+  <article id="msg" aria-live="polite"></article>
+</main>
+<script src="floor.js"></script>
+<script>
+const $ = id => document.getElementById(id), REPO = "https://github.com/kimbolt1109/dark-factory-exposure-run2";
+const SHOW = [["Everything", () => true], ["Verdicts", m => ["block", "pass", "accept"].includes(m.kind)], ["Handoffs and revisions", m => ["handoff", "revision", "candidate"].includes(m.kind)],
+  ["Measurements", m => m.kind === "measure" || (m.from === "metrics" && m.kind === "end")], ["Human", m => m.from === "human"]];
+let D, all = [], shown = [], cur = null, pick = 0, commits = new Set();
+
+const clock = (t, s) => { const c = Math.floor((D.zeroSec + t) % 86400), p = n => String(n).padStart(2, "0"); return p(Math.floor(c / 3600)) + ":" + p(Math.floor(c % 3600 / 60)) + (s ? ":" + p(c % 60) : ""); };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const label = m => m.from === "human" ? "Stage message" : ({ block: "BLOCK", pass: "PASS", accept: "ACCEPT", handoff: "HANDOFF", revision: "REVISION", measure: "MEASURE", candidate: "CANDIDATE", ack: "ACK", start: "START", end: "END", report: "REPORT", ruling: "RULING" }[m.kind] || "") + (m.rev && ["block", "pass", "accept", "revision", "candidate"].includes(m.kind) ? " " + m.rev : "");
+
+const gist = m => m.text.replace(/@\w+[,:]?\s*/g, "").trim().replace(/^(VERDICT:?\s+)?(BLOCK|PASS|ACCEPT(ED)?|REVISION|CANDIDATE|MEASURE|START|END|ACK)\b:?\s*/, "").replace(/^`?[0-9a-f]{7,40}`?[.,:]?\s*/, "").slice(0, 160);
+
+function geometry() {
+  const w = Math.max(340, $("floor").clientWidth), small = w < 700;
+  return { w, h: small ? 190 : 230, left: small ? 66 : 92, right: small ? 8 : 20, top: 30, bottom: 24, fs: small ? 13 : 16, mark: small ? 5 : 7, hourStep: small ? 6 : 2, short: small, pole: 3, tick: 1, tickAlpha: .5, link: 1, linkAlpha: .6 };
+}
+function drawFloor() {
+  const g = geometry();
+  $("floor").innerHTML = Floor.svg(D, g) + '<div id="hover" hidden></div><div id="head" hidden></div><div id="at" hidden></div>';
+  place();
+}
+function place() {
+  if (!cur) return;
+  const x = Floor.layout(D, geometry()).x(cur.t);
+  $("head").hidden = false; $("head").style.left = x + "px";
+}
+function timeAt(ev) {
+  const L = Floor.layout(D, geometry()), x = ev.clientX - $("floor").getBoundingClientRect().left;
+  return Math.min(D.seconds, Math.max(0, (x - L.left) / (L.w - L.left - L.right) * L.span));
+}
+function open(m, scroll = true) {
+  if (!m) return;
+  cur = m;
+  history.replaceState(null, "", "#" + m.id);
+  const box = $("msg"), i = shown.indexOf(m), step = el("div", "step"), pre = el("pre"), h = el("h2");
+  for (const [text, j] of [["Previous", i - 1], ["Next", i + 1]]) { const b = el("button", "", text); b.disabled = i < 0 || !shown[j]; b.onclick = () => open(shown[j]); step.append(b); }
+  h.append(el("span", "sig " + (m.from === "human" ? "human" : m.kind), label(m) || "Message"));
+  const parts = m.text.split(/(\b[0-9a-f]{7,40}\b)/);
+  for (const p of parts) {
+    if (REPO.startsWith("http") && /^[0-9a-f]{7,40}$/.test(p) && commits.has(p.slice(0, 7))) { const a = el("a", "", p); a.href = REPO + "/commit/" + p; pre.append(a); } else pre.append(p);
+  }
+  box.replaceChildren(step, h, el("p", "meta", `${m.from} to ${m.to.join(", ") || "the room"}, ${clock(m.t, true)} KST`), pre);
+  box.scrollTop = 0;
+  for (const b of $("list").querySelectorAll("button")) { const on = b.dataset.id === m.id; b.setAttribute("aria-current", on); if (on && scroll) b.scrollIntoView({ block: "nearest" }); }
+  place();
+}
+function list() {
+  shown = all.filter(SHOW[pick][1]);
+  $("list").replaceChildren(...shown.map(m => {
+    const li = el("li"), b = el("button"), head = el("span");
+    b.dataset.id = m.id; b.onclick = () => open(m, false);
+    head.append(el("b", "", m.from + " "), el("span", "sig " + (m.from === "human" ? "human" : m.kind), label(m)));
+    b.append(el("time", "", clock(m.t)), head, el("span", "first", gist(m)));
+    li.append(b); return li;
+  }));
+  document.querySelectorAll(".show button").forEach((b, i) => b.setAttribute("aria-pressed", i === pick));
+  open(shown.includes(cur) ? cur : shown[0]);
+}
+
+fetch("run.json").then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => {
+  D = d; commits = new Set(d.commits.map(c => c.rev));
+  all = d.human.map((h, i) => ({ ...h, id: "stage-" + (i + 1), from: "human", to: ["lead"], kind: "human" })).concat(d.texts).sort((a, b) => a.t - b.t);
+  const h = Math.floor(d.seconds / 3600), m = Math.round(d.seconds % 3600 / 60);
+  $("lead").textContent = `${d.counts.events.toLocaleString("en")} events in ${h} hours ${m} minutes. Each thin mark is a tool call, each line between lanes is a message. The ${d.human.length} amber lines are the only messages a human sent. Pick a point to read what was said there.`;
+  document.querySelector(".show").append(...SHOW.map(([name], i) => { const b = el("button", "", name); b.onclick = () => { pick = i; list(); }; return b; }));
+  drawFloor();
+  cur = all.find(m => "#" + m.id === location.hash) || all.find(m => m.kind === "block") || all[0];
+  list();
+  $("floor").addEventListener("pointermove", ev => {
+    const t = timeAt(ev), x = Floor.layout(D, geometry()).x(t);
+    $("hover").hidden = $("at").hidden = false; $("hover").style.left = $("at").style.left = x + "px"; $("at").textContent = clock(t) + " KST";
+  });
+  $("floor").addEventListener("pointerleave", () => { $("hover").hidden = $("at").hidden = true; });
+  $("floor").addEventListener("click", ev => { const t = timeAt(ev); open(shown.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a, shown[0])); });
+  addEventListener("resize", drawFloor);
+  addEventListener("hashchange", () => { const m = all.find(x => "#" + x.id === location.hash); if (m && m !== cur) { if (!shown.includes(m)) { cur = m; pick = 0; list(); } else open(m); } });
+  addEventListener("keydown", ev => { if (ev.target.tagName === "INPUT") return; const d = { j: 1, ArrowRight: 1, k: -1, ArrowLeft: -1 }[ev.key]; if (d) { open(shown[shown.indexOf(cur) + d]); ev.preventDefault(); } });
+}).catch(e => { $("lead").textContent = `run.json could not be loaded (${e}). Serve this folder over HTTP, for example: python -m http.server`; });
+</script>
+</body>
+</html>

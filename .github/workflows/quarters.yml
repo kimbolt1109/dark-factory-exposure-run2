@@ -1,0 +1,29 @@
+# Added by the human after the run. Plays 8 quarters per stage that the factory never saw: our planner against the
+# starting policy, on the event's own simulator, one clean GitHub machine per quarter. The table is on the run's summary page.
+name: fresh quarters
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  quarter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {stage: [1, 2, 3, 4], index: [0, 1, 2, 3, 4, 5, 6, 7]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: git clone -q https://github.com/band-ai/starfield-buildathon-2026 kick && git -C kick checkout -q eaa253c && pip install -q httpx==0.28.1
+      - run: python .github/quarters.py play ${{ matrix.stage }} ${{ matrix.index }} quarter-${{ matrix.stage }}-${{ matrix.index }}.json
+      - uses: actions/upload-artifact@v4
+        with: {name: "quarter-${{ matrix.stage }}-${{ matrix.index }}", path: "quarter-*.json"}
+  table:
+    needs: quarter
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: rows, pattern: "quarter-*"}
+      - run: python3 .github/quarters.py table rows | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,43 @@
+# Added by the human after the run. Runs the event's own harness on every stage folder, on a clean GitHub machine.
+name: event harness
+on:
+  push: {branches: [main]}
+  workflow_dispatch: {}
+permissions: {contents: read}
+jobs:
+  harness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: entry, fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Get the event's harness
+        run: |
+          git clone -q https://github.com/band-ai/starfield-buildathon-2026 kick && git -C kick checkout -q eaa253c
+          pip install -q -r kick/harness/requirements.txt
+      - name: Repository check
+        working-directory: kick
+        run: python -m harness check ../entry --track exposure
+      - name: All four stages, isolated
+        working-directory: kick
+        run: |
+          set -o pipefail
+          python -m harness run --track exposure --repo ../entry --all --mode isolated --out ../report | tee ../run.txt
+      - name: Claimed all four?
+        run: |
+          python - <<'PY'
+          import json, sys
+          folders = json.load(open("report/summary.json"))["folders"]
+          claimed = [n for n, f in sorted(folders.items()) if f["claimed"]]
+          print("stages that claim themselves:", claimed)
+          sys.exit(len(claimed) != 4)
+          PY
+      - name: Summary
+        if: always()
+        run: |
+          { echo '```'; grep 'claim' run.txt | grep '/:'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: harness-report, path: report}
