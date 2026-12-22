@@ -7,7 +7,7 @@ import random
 import unittest
 
 from app.eco import parse
-from app.planner import NET, REFERENCE, SETRANK
+from app.planner import NET, REFERENCE
 from app.state import State
 from tests.test_service import Base, Service, RESET
 
@@ -445,51 +445,6 @@ class Rules(unittest.TestCase):
             nonempty += bool(plan)
             self.check(st, day, slots, plan)
         self.assertGreater(nonempty, 20)
-
-    def test_random_worlds_setrank(self):
-        """The setrank strategy's plans satisfy rules 1 to 4 and are repeatable."""
-        rnd = random.Random(91)
-        nonempty = 0
-        for trial in range(250):
-            st, _ = build3(rnd)
-            day = rnd.randrange(0, 21)
-            slots = rnd.randrange(0, 5)
-            plan = SETRANK.plan(st, day, slots)
-            self.assertEqual(plan, SETRANK.plan(st, day, slots))
-            nonempty += bool(plan)
-            self.check(st, day, slots, plan)
-        self.assertGreater(nonempty, 20)
-
-    def test_setrank_takes_the_set_with_the_better_net_gain(self):
-        """The client's fix needs the library at 2 or 3; 2 carries a hole of its own.
-        The reference takes the oldest (2.0.0), setrank the set that opens nothing."""
-        st = State.from_reset({
-            "teams": [{"team_id": "t", "token": "x"}],
-            "deployments": [{"deployment_id": "d1", "team_id": "t", "criticality": 3,
-                             "windows": list(range(7))}],
-            "feed_token": "f", "scanner_token": "s", "ops_token": "o"})
-        rel = lambda p, v, rq=(): st.apply({"op": "release", "ecosystem": "wren", "package": p,
-                                            "version": v, "day": 0, "requires": list(rq)})
-        for v in ("1.0.0", "2.0.0", "3.0.0"):
-            rel("shoal", v)
-        rel("skiff", "1.0.0")
-        rel("skiff", "2.0.0", [req("shoal", "2.0.0", "4.0.0")])
-        st.apply({"op": "advisory", "advisory_id": "ADV-skiff", "ecosystem": "wren", "package": "skiff",
-                  "ranges": [{"introduced": None, "fixed": "2.0.0"}], "severity": 60,
-                  "likelihood": 1, "day": 0})
-        st.apply({"op": "advisory", "advisory_id": "ADV-shoal", "ecosystem": "wren", "package": "shoal",
-                  "ranges": [{"introduced": "2.0.0", "fixed": "3.0.0"}], "severity": 40,
-                  "likelihood": 1, "day": 0})
-        st.apply({"op": "scan", "deployment_id": "d1", "day": 0,
-                  "packages": [["wren", "shoal", "1.0.0"], ["wren", "skiff", "1.0.0"]]})
-        ref = REFERENCE.plan(st, 1, 2)
-        net = NET.plan(st, 1, 2)
-        ranked = SETRANK.plan(st, 1, 2)
-        self.assertEqual(sorted(ref), [("d1", "wren", "shoal", "2.0.0"), ("d1", "wren", "skiff", "2.0.0")])
-        self.assertEqual(net, ref)
-        self.assertEqual(sorted(ranked), [("d1", "wren", "shoal", "3.0.0"), ("d1", "wren", "skiff", "2.0.0")])
-        self.check(st, 1, 2, ranked)
-        self.assertEqual(ranked, SETRANK.plan(st, 1, 2))
 
 
 if __name__ == "__main__":

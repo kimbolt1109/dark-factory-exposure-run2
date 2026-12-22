@@ -8,15 +8,12 @@ unseeded randomness.
 """
 from .net import NetStrategy
 from .reference import ReferenceStrategy
-from .setrank import set_phase
 
 REFERENCE = ReferenceStrategy()
 
 NET = NetStrategy()
 
-SETRANK = NetStrategy("setrank", sets=set_phase)
-
-_REGISTRY = {REFERENCE.name: REFERENCE, NET.name: NET, SETRANK.name: SETRANK}
+_REGISTRY = {REFERENCE.name: REFERENCE, NET.name: NET}
 
 
 def get_strategy(name):
