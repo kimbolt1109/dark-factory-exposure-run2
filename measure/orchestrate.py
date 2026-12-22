@@ -234,11 +234,11 @@ def main():
     with cf.ThreadPoolExecutor(args.parallel) as pool:
         ref_futs = [(j, pool.submit(reference_job, *j)) for j in jobs if j not in refs]
         work = {}
-        for label, image in targets.items():
-            if args.reuse and label == args.baseline:
-                continue
-            env = [e.split(":", 1)[1] for e in args.env if e.split(":", 1)[0] == label]
-            for p, s in jobs:
+        for p, s in jobs:       # base and candidate of one seed are queued next to each other
+            for label, image in targets.items():
+                if args.reuse and label == args.baseline:
+                    continue
+                env = [e.split(":", 1)[1] for e in args.env if e.split(":", 1)[0] == label]
                 work[(label, p, s)] = pool.submit(container_job, label, image, env, p, s, args.player)
         for job, fut in ref_futs:
             refs[job] = fut.result()
