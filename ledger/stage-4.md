@@ -102,3 +102,5 @@ continue to hold unless a row below changes them.
 - **R-HIST4**: the service keeps the accepted-request log in acceptance order with each request's day (needed for `known`) and derives per-day knowledge by moment (day, sequence); a snapshot or versioned structure is the implementer's choice but reads must meet S4-3 and survive restart/export-import.
 - **R-FOLDER4**: `stage-4/` = copy of `stage-3/` (4b9769a0eac30d27a7ebe1369981fab309bd0e66) without Git metadata, extended.
 - **R-TIME4**: the stage and its objective rounds end at 22:00 by the machine `date`; a verified revision is accepted at every point; at 22:00 whatever is open closes, the last accepted revision stays, and lead posts the final report for all four stages.
+
+R-ORDER4a (ruled 15:5x by date): on a flag the state steps run: withdrawn (409), then already_exploited (409), then before_publication (409, only for since); the spec names no order between the latter two, existing stage-1 errors keep precedence over the new one.
