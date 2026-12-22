@@ -27,6 +27,7 @@ to shut down. To also keep it across `docker rm`, mount a volume: `-v exposure-d
 | `app/validation.py` | field and body rules |
 | `app/eco/` | one module per ecosystem (`plain`, `wren`, `heron`, `crane`): version syntax and order key |
 | `app/state.py`, `app/model.py` | state, exposure index, deterministic transitions |
+| `app/history.py` | the read side of the state: what was open on a day as known now or as known on a later day (`as_of`, `known`), the views, the exposure listing and the summary |
 | `app/journal.py` | checksummed append-only journal, group commit, torn-tail recovery |
 | `app/transfer.py`, `app/import_stage1.py` | `/_test/export` and `/_test/import` documents: the stage-4 document is the request log (`base` + `log`, replayed on import, so what was known on each day can still be read); readers of the stage-3, stage-2 and stage-1 documents (the `as_of`, scan and `known` floors are the highest day the old document records) |
 | `app/dashboard.py` | the dashboard page (inline HTML, CSS and JavaScript, no external host) |

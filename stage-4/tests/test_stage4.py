@@ -412,10 +412,10 @@ class KnownKept(unittest.TestCase):
 
     @staticmethod
     def build(seed, keep):
-        from app import state as state_mod
+        from app import state as state_mod, history as history_mod
         rnd = random.Random(seed)
-        old = state_mod.KEEP_LIMIT
-        state_mod.KEEP_LIMIT = keep
+        old = history_mod.KEEP_LIMIT
+        history_mod.KEEP_LIMIT = keep
         try:
             st = state_mod.State.from_reset({
                 "teams": [{"team_id": "tm", "token": "tokena"}],
@@ -448,7 +448,7 @@ class KnownKept(unittest.TestCase):
                               "packages": [["plain", "tidal", "1.%d.0" % rnd.randrange(1, 7)]]})
             return st, now
         finally:
-            state_mod.KEEP_LIMIT = old
+            history_mod.KEEP_LIMIT = old
 
     def test_kept_lives_equal_derived_ones(self):
         reads = held = 0

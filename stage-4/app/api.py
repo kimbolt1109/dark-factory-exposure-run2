@@ -19,7 +19,9 @@ from .state import State
 
 
 class ApiError(Exception):
+    """An error answer: status, error code and message."""
     def __init__(self, status, code, message):
+        """Keep the three parts of the answer."""
         Exception.__init__(self, message)
         self.status = status
         self.code = code
@@ -31,18 +33,22 @@ LATE_DAYS = 14        # a scan may be dated this many days before the highest da
 
 
 def err_body(code, message):
+    """The JSON body of an error answer."""
     return json.dumps({"error": {"code": code, "message": message}},
                       separators=(",", ":"))
 
 
 def dumps(obj):
+    """Compact JSON text."""
     return json.dumps(obj, separators=(",", ":"))
 
 
 class Req:
+    """A request as the handler sees it: method, path, query, headers, body."""
     __slots__ = ("method", "path", "query", "headers", "body")
 
     def __init__(self, method, path, query, headers, body):
+        """Keep the parts of the request."""
         self.method = method
         self.path = path
         self.query = query
@@ -51,7 +57,9 @@ class Req:
 
 
 class App:
+    """The service: state, journal, planner strategy and the one lock that orders every request."""
     def __init__(self, data_dir, strategy_name):
+        """Open the journal and replay it into the state."""
         self.lock = threading.Lock()
         self.journal = Journal(data_dir)
         self.strategy = get_strategy(strategy_name)
@@ -86,6 +94,7 @@ class App:
 
     # ----- routing ------------------------------------------------------
     def _dispatch(self, req):
+        """Route, authenticate (401), check the caller (403), then run the endpoint."""
         path = req.path
         if not path.startswith("/"):
             raise ApiError(404, "not_found", "unknown route")
@@ -112,6 +121,7 @@ class App:
         return getattr(self, "_ep_" + name)(req, caller, *ids)
 
     def _authenticate(self, req):
+        """The caller of the token in the Authorization header, else 401."""
         header = req.headers.get("Authorization")
         if header is None:
             raise ApiError(401, "unauthenticated", "missing token")
@@ -125,6 +135,7 @@ class App:
 
     # ----- helpers ------------------------------------------------------
     def _json_body(self, req):
+        """The request body as a JSON value, else 422."""
         raw = req.body
         if not raw:
             raise V.Invalid("a JSON body is required")
@@ -134,6 +145,7 @@ class App:
             raise V.Invalid("malformed JSON body")
 
     def _idem_key(self, req):
+        """The Idempotency-Key of the request (section 12), or None."""
         key = req.headers.get("Idempotency-Key")
         if key is None or not 1 <= len(key) <= 200:
             raise V.Invalid("Idempotency-Key must be 1 to 200 characters")
@@ -189,22 +201,26 @@ class App:
 
     # ----- test endpoints -----------------------------------------------
     def _reset(self, req):
+        """POST /_test/reset: start the quarter over with the given teams and deployments."""
         body = V.reset_body(self._json_body(req))
         st = State.from_reset(body)
         self._install(st)
         return 204, None
 
     def _import(self, req):
+        """POST /_test/import: replace the state with an exported document (S4-30)."""
         st = transfer.import_doc(self._json_body(req), req.body)
         self._install(st)
         return 204, None
 
     def _install(self, st):
+        """Make `st` the state and write it as the journal's first record."""
         self.journal.replace_text('{"op":"snapshot","doc":%s}' % transfer.export_text(st))
         self.state = st
 
     # ----- feed ---------------------------------------------------------
     def _ep_release(self, req, caller):
+        """POST /releases (feed)."""
         b = self._json_body(req)
         V.obj(b, ("package", "version", "day"), ("ecosystem", "requires"))
         eco = V.ecosystem(b)
@@ -231,6 +247,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_yank(self, req, caller):
+        """POST /yanks (feed)."""
         b = self._json_body(req)
         V.obj(b, ("package", "version", "day"), ("ecosystem",))
         eco = V.ecosystem(b)
@@ -256,6 +273,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_freeze(self, req, caller):
+        """POST /freezes (team, ops)."""
         b = self._json_body(req)
         V.obj(b, ("deployment_id", "from", "until", "day"))
         dep_id = V.ident(b["deployment_id"], "deployment_id")
@@ -280,6 +298,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_advisory_create(self, req, caller):
+        """POST /advisories (feed)."""
         b = self._json_body(req)
         V.obj(b, ("advisory_id", "package", "ranges", "severity", "likelihood", "day"),
               ("ecosystem",))
@@ -305,6 +324,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_exploit(self, req, caller, adv_id):
+        """POST /advisories/{id}/exploited (feed), with the optional `since` (S4-9, S4-10)."""
         st = self.state
         if adv_id not in st.advs:
             raise ApiError(404, "not_found", "unknown advisory")
@@ -333,6 +353,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_amend(self, req, caller, adv_id):
+        """POST /advisories/{id}/amendments (feed) (S4-4, S4-6)."""
         st = self.state
         adv = st.advs.get(adv_id)
         if adv is None:
@@ -359,6 +380,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_withdraw(self, req, caller, adv_id):
+        """POST /advisories/{id}/withdrawal (feed) (S4-5, S4-6)."""
         st = self.state
         adv = st.advs.get(adv_id)
         if adv is None:
@@ -377,6 +399,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_accept(self, req, caller):
+        """POST /acceptances (team, ops) (S4-23..S4-25)."""
         b = self._json_body(req)
         V.obj(b, ("deployment_id", "advisory_id", "until", "day"))
         dep_id = V.ident(b["deployment_id"], "deployment_id")
@@ -403,6 +426,7 @@ class App:
 
     # ----- scanner ------------------------------------------------------
     def _ep_scan(self, req, caller, dep_id):
+        """POST /deployments/{id}/scans (scanner), up to 14 days late (S4-18)."""
         st = self.state
         dep = st.deps.get(dep_id)
         if dep is None:
@@ -426,6 +450,7 @@ class App:
 
     # ----- ops ----------------------------------------------------------
     def _ep_change(self, req, caller, dep_id):
+        """POST /deployments/{id}/changes (ops)."""
         st = self.state
         dep = st.deps.get(dep_id)
         if dep is None:
@@ -447,6 +472,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_plan(self, req, caller):
+        """POST /plans (ops): the planner's list of upgrades for a day."""
         b = self._json_body(req)
         V.obj(b, ("day", "slots"))
         day = V.day(b["day"])
@@ -470,6 +496,7 @@ class App:
         return self._mutate(req, caller, key, b, day, decide)
 
     def _ep_tokens(self, req, caller):
+        """POST /tokens (ops): replace a caller's token."""
         b = self._json_body(req)
         V.obj(b, ("token", "day"), ("role", "team_id"))
         token = V.token_value(b["token"])
@@ -509,6 +536,7 @@ class App:
 
     # ----- reads --------------------------------------------------------
     def _ep_advisory_get(self, req, caller, adv_id):
+        """GET /advisories/{id} (ops)."""
         adv = self.state.advs.get(adv_id)
         if adv is None:
             raise ApiError(404, "not_found", "unknown advisory")
@@ -537,6 +565,7 @@ class App:
         return int(text)
 
     def _ep_dep_get(self, req, caller, dep_id):
+        """GET /deployments/{id}, now or as_of (team, ops)."""
         st = self.state
         dep = st.deps.get(dep_id)
         if dep is None or not _may_see(caller, dep):
@@ -547,6 +576,7 @@ class App:
         return 200, dumps({"deployment": st.dep_view(dep)})
 
     def _ep_exposures(self, req, caller):
+        """GET /exposures (team, ops), now or as_of, with known (S4-20, S4-21)."""
         st = self.state
         q = req.query
         dep_filter = q.get("deployment_id")
@@ -583,15 +613,18 @@ class App:
         return 200, dumps({"exposures": views, "has_more": more})
 
     def _ep_summary(self, req, caller):
+        """GET /summary (ops), now or as_of, with known."""
         as_of = self._as_of(req.query)
         return 200, dumps(self.state.summary(as_of, self._known(req.query, as_of)))
 
 
 def _may_see(caller, dep):
+    """Whether `caller` may see the deployment: ops, or the team that owns it."""
     return caller == "ops" or caller == "team:" + dep.team
 
 
 def _no_constant(name):
+    """json.loads hook that refuses NaN and Infinity."""
     raise ValueError("invalid constant " + name)
 
 
@@ -616,6 +649,7 @@ _ALLOWED = {
 
 
 def _route(method, segs):
+    """Match (method, path segments) to (endpoint name, path ids), or None."""
     n = len(segs)
     a = segs[0]
     if n == 1:
@@ -671,6 +705,7 @@ def _route(method, segs):
 
 
 def parse_query(qs):
+    """The query string as a dict; a repeated as_of or known counts as invalid."""
     out = {}
     for k, vals in parse_qs(qs, keep_blank_values=True).items():
         out[k] = vals[0]
