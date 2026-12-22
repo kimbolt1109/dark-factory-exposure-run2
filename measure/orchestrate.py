@@ -49,6 +49,8 @@ def reserve_round(round_name: str, out: str) -> None:
 
 
 def reference_job(profile: str, seed: int) -> dict:
+    if STAGE == "3":
+        return {"profile": profile, "seed": seed, "reference_loss": None}  # filled from base run
     if STAGE == "2":
         out = sh([PY, "-B", os.path.join(HERE, "model_run2.py"), "reference", profile, str(seed)],
                  3600)
@@ -125,7 +127,7 @@ def table(args, refs, runs, labels, out) -> str:
             f"{l} loss | {l} score | {l} audit/det" for l in labels) + " | change vs " + base + " |"
         lines += [head, "|" + "---|" * (head.count("|") - 1)]
         rows = []
-        for seed in seeds_for(seed_name, profile, args.seeds):
+        for seed in seeds_for(seed_name, profile, count_for(args, profile)):
             ref = refs[(profile, seed)]
             cells, changes, got = [], {}, {}
             for label in labels:
@@ -166,7 +168,7 @@ def table(args, refs, runs, labels, out) -> str:
               "|---|---|---|---|---|---|---|---|---|---|"]
     for label in labels:
         for profile in args.profiles:
-            sel = [runs[(label, profile, s)]["first"] for s in seeds_for(seed_name, profile, args.seeds)
+            sel = [runs[(label, profile, s)]["first"] for s in seeds_for(seed_name, profile, count_for(args, profile))
                    if (label, profile, s) in runs and "first" in runs[(label, profile, s)]]
             if not sel:
                 continue
@@ -185,6 +187,10 @@ def table(args, refs, runs, labels, out) -> str:
     return text
 
 
+def count_for(args, profile):
+    return args.counts.get(profile, args.seeds)
+
+
 def play_score(loss, ref):
     sys.path.insert(0, HERE)
     import play  # noqa: PLC0415
@@ -201,11 +207,13 @@ def main():
     ap.add_argument("--baseline", required=True)
     ap.add_argument("--parallel", type=int, default=2)
     ap.add_argument("--player", choices=("host", "container"), default="host")
+    ap.add_argument("--counts", default="", help="profile=count,... overrides --seeds")
     ap.add_argument("--seed-round", help="take the seeds of this earlier round name")
     ap.add_argument("--reuse", help="results folder of an earlier round whose reference build "
                     "losses and baseline target runs are reused (label of that target = --baseline)")
     args = ap.parse_args()
     args.profiles = args.profiles.split(",")
+    args.counts = {k: int(v) for k, v in (c.split("=") for c in args.counts.split(",") if c)}
     args.parallel = max(1, min(CAP, args.parallel))
     targets = dict(t.split("=", 1) for t in args.target)
     labels = list(targets)
@@ -214,7 +222,7 @@ def main():
     reserve_round(args.round, out)
     if sh(["docker", "network", "inspect", NETWORK]).returncode != 0:
         sh(["docker", "network", "create", "--internal", NETWORK])
-    jobs = [(p, s) for p in args.profiles for s in seeds_for(seed_name, p, args.seeds)]
+    jobs = [(p, s) for p in args.profiles for s in seeds_for(seed_name, p, count_for(args, p))]
     refs, runs = {}, {}
     if args.reuse:
         for line in open(os.path.join(HERE, "results", args.reuse, "runs.jsonl")):
@@ -236,6 +244,14 @@ def main():
             refs[job] = fut.result()
         for key, fut in work.items():
             runs[key] = fut.result()
+    if STAGE == "3":    # the starting policy's loss is the baseline target's own run, same seed
+        for (p, s), ref in refs.items():
+            b = runs.get((args.baseline, p, s), {})
+            if "first" in b:
+                ref["reference_loss"] = b["first"]["loss"]
+                ref["reference_audit"] = b["first"]["audit"]
+            else:
+                ref["reference_loss"] = 0
     with open(os.path.join(out, "runs.jsonl"), "w") as f:
         for ref in refs.values():
             f.write(json.dumps({"reference": ref}) + "\n")
