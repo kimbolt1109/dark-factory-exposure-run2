@@ -954,7 +954,8 @@ def rand_requires(rng, eco, pkg, names):
     return out
 
 
-def run_random4(seed, steps=40, exact=True, final=True, requires=True):
+def run_random4(seed, steps=40, exact=True, final=True, requires=True, legacy=False):
+    """legacy: only features a stage-3 service has (no amendments, withdrawals, late scans, since, acceptances); no reads compared."""
     rng = random.Random(seed * 104729 + 11)
     ecos = rng.choice([['wren'], ['wren', 'heron'], ['crane', 'plain'], ['heron'], ['wren', 'crane'], ['plain']])
     dl = []
@@ -981,7 +982,8 @@ def run_random4(seed, steps=40, exact=True, final=True, requires=True):
     for step in range(steps):
         day += rng.choice([0, 1, 1, 2, 3, 5])
         act = rng.choice(['adv', 'adv', 'scan', 'scan', 'scan', 'late', 'late', 'amend', 'amend', 'withdraw', 'exp', 'accept', 'accept', 'chg', 'rel',
-                          'yank', 'freeze', 'plan', 'plan', 'plan'])
+                          'yank', 'freeze', 'plan', 'plan', 'plan'] if not legacy else
+                         ['adv', 'adv', 'scan', 'scan', 'scan', 'exp', 'chg', 'rel', 'yank', 'freeze', 'plan', 'plan', 'plan'])
         tag = 'seed %d step %d %s day %d: ' % (seed, step, act, day)
         n0 = len(ERR)
         top = m.top()
@@ -1016,7 +1018,7 @@ def run_random4(seed, steps=40, exact=True, final=True, requires=True):
             aid = rng.choice(sorted(adv_eco))
             if aid not in gone and aid not in flagged:
                 pub = m.derive(len(m.log))['adv'][aid]['rev'][0][0]
-                since = rng.choice([None, rng.randint(pub, day)])
+                since = rng.choice([None, rng.randint(pub, day)]) if not legacy else None
                 sc.flag(aid, day, since)
                 flagged.add(aid)
         elif act == 'accept':
@@ -1057,7 +1059,7 @@ def run_random4(seed, steps=40, exact=True, final=True, requires=True):
             ERR[n0:] = [tag + e for e in ERR[n0:]]
         if len(ERR) > 5:
             break
-        if rng.random() < 0.4 and len(ERR) < 3:
+        if rng.random() < 0.4 and len(ERR) < 3 and not legacy:
             sc.compare(None, None, tag + 'now ', rng=rng)
             t = m.top()
             if t:
@@ -1065,7 +1067,7 @@ def run_random4(seed, steps=40, exact=True, final=True, requires=True):
                 sc.compare(a, None, tag + 'as_of=%d ' % a, rng=rng)
                 k = rng.randint(a, t)
                 sc.compare(a, k, tag + 'as_of=%d known=%d ' % (a, k), deps_too=False, rng=rng)
-    if final and len(ERR) < 3:
+    if final and len(ERR) < 3 and not legacy:
         t = m.top()
         sc.compare(None, None, 'seed %d end now ' % seed, teams=True)
         days = sorted(set(range(0, t + 1)) if t <= 12 else set(random.Random(seed).sample(range(0, t + 1), 12)) | {t})

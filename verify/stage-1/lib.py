@@ -67,12 +67,14 @@ STRIP_PLAIN = False
 
 
 STRIP_S3 = os.environ.get('PROBE_STRIP_S3') == '1'   # stage-3 service answering stage-1/2 probes: ignore `via` and empty `requires`
+STRIP_S4 = os.environ.get('PROBE_STRIP_S4') == '1'   # stage-4 service answering stage-1..3 probes: ignore accepted_until, amended_day, withdrawn_day
 
 
 def strip_plain(o):
     if isinstance(o, dict):
         return {k: strip_plain(v) for k, v in o.items() if not (STRIP_PLAIN and k == 'ecosystem' and v == 'plain')
-                and not (STRIP_S3 and (k == 'via' or (k == 'requires' and v == [])))}
+                and not (STRIP_S3 and (k == 'via' or (k == 'requires' and v == [])))
+                and not (STRIP_S4 and k in ('accepted_until', 'amended_day', 'withdrawn_day'))}
     if isinstance(o, list):
         return [strip_plain(x) for x in o]
     return o
@@ -88,7 +90,7 @@ class R:
             self.j = json.loads(text) if text else None
         except Exception:
             self.j = None
-        if (STRIP_PLAIN or STRIP_S3) and self.j is not None:
+        if (STRIP_PLAIN or STRIP_S3 or STRIP_S4) and self.j is not None:
             self.j = strip_plain(self.j)
 
     def code(self):
