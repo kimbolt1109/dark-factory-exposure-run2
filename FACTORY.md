@@ -189,6 +189,7 @@ builder and lead both check that the accepted folder is identical afterwards.
 | A bar at half the time limit | the judges' machine may be slower than ours | all four first BLOCKs were partly or wholly about time |
 | A seat that only measures | improvement runs beside checking, and the seat with the idea does not decide on it | $14.43, 16% of the run |
 | Operation counts instead of a clock | the same quarter gives the same plan on a busy machine | the largest quarters stop at the bound: up to 0.07% more loss than without it on the starting policy (verdict `8b02576`) |
+| A change ships only if no measured quarter gets worse | a good average can hide a regression | the group strategy stayed out twice. In stage 4 its mean score was 25.2, against 19.8 for the planner that shipped |
 | One timing run at a time | timings on a shared machine are otherwise worthless | seats wait for each other; most of stage 2 and 3 was the verifier's queue |
 | Sonnet 5.5 for all four seats, effort high | one model, one price row, no routing | $90.47 at list price for the whole run |
 
@@ -222,7 +223,8 @@ the same way as the tables above.
 others per stage on GitHub's machines, with a script that is not the band's
 (`.github/quarters.py`): all 32 beat the
 starting policy, with mean scores of 48.0, 51.3, 17.4 and 17.4 for stages 1 to 4, and none met
-the fault in section 11.
+the fault in section 11. We had played the same 32 quarters once before, during stage 4, on
+other GitHub machines: every score came out identical.
 
 ## 7. What each seat loaded
 

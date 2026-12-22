@@ -130,7 +130,7 @@ function list() {
 fetch("run.json").then(r => r.ok ? r.json() : Promise.reject(r.status)).then(d => {
   D = d; commits = new Set(d.commits.map(c => c.rev));
   all = d.human.map((h, i) => ({ ...h, id: "stage-" + (i + 1), from: "human", to: ["lead"], kind: "human" })).concat(d.texts).sort((a, b) => a.t - b.t);
-  const h = Math.floor(d.seconds / 3600), m = Math.round(d.seconds % 3600 / 60);
+  const h = Math.floor(d.seconds / 3600), m = Math.floor(d.seconds % 3600 / 60);
   $("lead").textContent = `${d.counts.events.toLocaleString("en")} events in ${h} hours ${m} minutes. Each thin mark is a tool call, each line between lanes is a message. The ${d.human.length} amber lines are the only messages a human sent. Pick a point to read what was said there.`;
   document.querySelector(".show").append(...SHOW.map(([name], i) => { const b = el("button", "", name); b.onclick = () => { pick = i; list(); }; return b; }));
   drawFloor();
