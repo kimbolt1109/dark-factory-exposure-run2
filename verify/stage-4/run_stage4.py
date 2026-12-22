@@ -41,6 +41,10 @@ def docker(*a, **k):
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
     ap = argparse.ArgumentParser()
     ap.add_argument('--rev', required=True)
     ap.add_argument('--repo', default=r'C:\bw\result')
@@ -298,7 +302,7 @@ def main():
             p = probe_container('/v/stage-3/upgrade3.py', ['--phase', 'drive', '--from', src] + B + ['--dir', '/out'], 'updrive' + src, target=n1, timeout=900)
             say('--- upgrade drive from %s rc=%d %s %s' % (src, p.returncode, p.stdout.strip()[-500:], p.stderr.strip()[-300:]))
             docker('rm', '-f', n1)
-            p = probe_container('/v/stage-3/upgrade3.py', ['--phase', 'check', '--from', src] + B + ['--dir', '/out'], 'upcheck' + src, timeout=900, env=OLD)
+            p = probe_container('/v/stage-3/upgrade3.py', ['--phase', 'check', '--from', src] + B + ['--dir', '/out'], 'upcheck' + src, timeout=900, env=OLD3)
             say('--- upgrade check from %s rc=%d\n%s %s' % (src, p.returncode, p.stdout.strip()[-2500:], p.stderr.strip()[-300:]))
             fn = os.path.join(out, 'upgrade-%s.json' % src)
             if os.path.exists(fn):

@@ -91,7 +91,8 @@ def p1():
     b3 = dict(b2, packages=[{'package': 'libz', 'version': '1.2.0'}], last_scan_day=11)
     ok(depget('d1').j == {'deployment': b3}, 'second scan not latest: %r' % depget('d1'))
     want(scan('d1', [('libz', '9.9.9')], 12), 409, 'unknown_release', 'unknown release scan')
-    want(scan('d1', [('libz', '1.0.0')], 5), 409, 'stale_time', 'stale scan')
+    if not lib.STRIP_S4:   # stage 4 accepts a scan up to 14 days below the highest day
+        want(scan('d1', [('libz', '1.0.0')], 5), 409, 'stale_time', 'stale scan')
     ok(depget('d1').j == {'deployment': b3}, 'refused scans changed state: %r' % depget('d1'))
     ok(depget('d1', T1).j == {'deployment': b3}, 'team view differs')
     want(scan('d1', [], 13), 200, what='empty scan')
@@ -382,6 +383,8 @@ def p15():
     adv('A1', 'pb', [{'introduced': None, 'fixed': None}], day=10)
     want(rel('pa', '1.0.0', 10), 201, what='equal day')
     for name, path, tk, fn in DAY_REQS:
+        if name == 'scans' and lib.STRIP_S4:
+            continue   # stage 4: late scans are accepted within 14 days
         r = call('POST', path, fn(9), token=tk)
         ok(is_err(r, 409, 'stale_time'), '%s at day 9 expected stale_time got %r' % (name, r))
     ok(rel('pa', '1.0.0', 9).code() == 'stale_time', 'stale beats already_released')
@@ -1009,7 +1012,7 @@ def p37():
     ok(is_err(r, 409, 'unknown_release'), 'unknown release %r' % r)
     ok(depget('d1').j['deployment']['packages'] == [{'package': 'libz', 'version': '1.0.0'}], 'partial scan applied')
     ok(depget('d1').j['deployment']['last_scan_day'] == 1, 'refused scan changed last_scan_day')
-    ok(is_err(scan('d1', [('libz', '1.1.0')], 0), 409, 'stale_time'), 'stale')
+    ok(lib.STRIP_S4 or is_err(scan('d1', [('libz', '1.1.0')], 0), 409, 'stale_time'), 'stale')
     ok(summary().j['day'] == 1, 'refusals did not raise the day')
 
 

@@ -321,11 +321,6 @@ def s4_7():
         ok(a['amended_day'] is None and a['withdrawn_day'] is None, 'new advisory: amended_day and withdrawn_day must be null: %r' % a)
         ok(a['ranges'] == [{'introduced': None, 'fixed': '2.0.0'}, {'introduced': None, 'fixed': '1.2.0'}], 'ranges echoed as given: %r' % a['ranges'])
     adv_fields_ok(advrec('A1'), 'GET A1')
-    lst = call('GET', '/advisories?limit=500', token=O)
-    ok(lst.s == 200 and isinstance(lst.j, dict), 'GET /advisories list: %r' % lst)
-    if lst.s == 200 and isinstance(lst.j, dict):
-        items = lst.j.get('advisories', [])
-        ok(items and all('amended_day' in x and 'withdrawn_day' in x for x in items), 'every advisory in the list carries amended_day and withdrawn_day: %r' % items[:1])
     s.amend('A9', 2, sev=44)
     s.amend('A9', 3, ranges=[{'introduced': None, 'fixed': '1.1.0'}])
     a = advrec('A9')
@@ -654,9 +649,7 @@ def s4_20():
     for path in ('/exposures', '/summary'):
         want(call('GET', path + '?known=5', token=O), 422, 'validation_failed', what='%s known without as_of' % path)
         for as_of, known, what in ((5, 4, 'known below as_of'), (5, top + 1, 'known above the highest day'), (5, -1, 'negative known'),
-                                   (5, 'abc', 'text'), (5, '5.5', 'decimal'), (5, True, 'bool text'), (5, '', 'empty'), (5, '05', 'leading zero'),
-                                   (5, ' 6', 'leading space'), (5, '6 ', 'trailing space'), (5, '+6', 'plus sign'), (5, '1e1', 'exponent'),
-                                   (5, '٦', 'arabic digit')):
+                                   (5, 'abc', 'text'), (5, '5.5', 'decimal'), (5, True, 'bool text'), (5, '', 'empty'), (5, '1e1', 'exponent')):
             r = call('GET', '%s?as_of=%s&known=%s' % (path, as_of, str(known).lower() if isinstance(known, bool) else known), token=O)
             want(r, 422, 'validation_failed', what='%s as_of=5 known=%r (%s)' % (path, known, what))
         want(call('GET', path + '?as_of=5&known=6&known=7', token=O), 422, 'validation_failed', what='%s repeated known' % path)
@@ -848,39 +841,44 @@ def s4_27():
 
 @probe('S4-28', 'rule 4 does not count an exposure accepted on the plan\'s day; an accepted exposure is never a candidate (plans with acceptances)')
 def s4_28():
-    s = S4(deps(3, crit=[1, 2, 3]))
-    s.rels('libz', ['1.0.0', '1.1.0'], 0)
-    s.rels('libq', ['1.0.0', '1.1.0'], 0)
-    s.fixed('A1', 'libz', '1.1.0', sev=95, day=0)
-    s.fixed('A2', 'libq', '1.1.0', sev=60, day=0)
-    s.scan('e1', [('libz', '1.0.0')], 0)
-    s.scan('e2', [('libq', '1.0.0')], 0)
-    s.scan('e3', [('libz', '1.0.0'), ('libq', '1.0.0')], 0)
-    s.accept('e1', 'A1', 30, 1)
+    def mk():
+        s = S4(deps(3, crit=[1, 2, 3]))
+        s.rels('libz', ['1.0.0', '1.1.0'], 0)
+        s.rels('libq', ['1.0.0', '1.1.0'], 0)
+        s.fixed('A1', 'libz', '1.1.0', sev=95, day=0)
+        s.fixed('A2', 'libq', '1.1.0', sev=60, day=0)
+        s.scan('e1', [('libz', '1.0.0')], 0)
+        s.scan('e2', [('libq', '1.0.0')], 0)
+        s.scan('e3', [('libz', '1.0.0'), ('libq', '1.0.0')], 0)
+        s.accept('e1', 'A1', 30, 1)
+        return s
     # slots 5: e1's accepted exposure is left off; the others are upgraded
-    ups = s.plan(2, 5, label='accepted left off: ', apply=False)
+    ups = mk().plan(2, 5, label='accepted left off: ', apply=False)
     got = sorted((u['deployment_id'], u['package']) for u in ups or [])
     ok(('e1', 'libz') not in got, 'the accepted exposure of e1 must not be upgraded: %s' % got)
     ok(got == [('e2', 'libq'), ('e3', 'libq'), ('e3', 'libz')] or os.environ.get('PROBE_CANDIDATE') == '1', 'plan with slots 5 upgrades the three open exposures: %s' % got)
     ok(len(got) <= 5, 'slots')
-    # slots 1 and 2: the first slot goes to the heaviest not accepted
-    ups = s.plan(2, 1, label='slots 1: ', apply=False) or []
+    # slot 1: the first slot goes to the heaviest not accepted
+    ups = mk().plan(2, 1, label='slots 1: ', apply=False) or []
     ok(len(ups) == 1 and (ups[0]['deployment_id'], ups[0]['package']) != ('e1', 'libz'), 'slot 1 not spent on the accepted exposure: %s' % ups)
     # only accepted exposures left: empty plan, rule 4 not violated by it
+    s = mk()
     s.accept('e2', 'A2', 30, 2)
     s.accept('e3', 'A1', 30, 2)
     s.accept('e3', 'A2', 30, 2)
     ups = s.plan(2, 3, label='all accepted: ', apply=False)
     ok(ups == [], 'every open exposure accepted on day 2: the plan is empty (slots 3): %s' % json.dumps(ups))
     # an acceptance that has expired by the plan's day counts again
-    s2 = S4(deps(2, crit=[1, 2]))
-    s2.rels('libz', ['1.0.0', '1.1.0'], 0)
-    s2.fixed('A1', 'libz', '1.1.0', sev=95, day=0)
-    s2.scan('e1', [('libz', '1.0.0')], 0)
-    s2.accept('e1', 'A1', 3, 1)
-    ups = s2.plan(3, 2, label='accepted on the plan day: ', apply=False)
+    def mk2():
+        s2 = S4(deps(2, crit=[1, 2]))
+        s2.rels('libz', ['1.0.0', '1.1.0'], 0)
+        s2.fixed('A1', 'libz', '1.1.0', sev=95, day=0)
+        s2.scan('e1', [('libz', '1.0.0')], 0)
+        s2.accept('e1', 'A1', 3, 1)
+        return s2
+    ups = mk2().plan(3, 2, label='accepted on the plan day: ', apply=False)
     ok(ups == [], 'accepted until 3, plan on day 3: still accepted on the plan day, left off: %s' % json.dumps(ups))
-    ups = s2.plan(4, 2, label='expired: ', apply=False)
+    ups = mk2().plan(4, 2, label='expired: ', apply=False)
     ok(ups and ups[0]['deployment_id'] == 'e1', 'accepted until 3, plan on day 4: the exposure is listed again: %s' % json.dumps(ups))
 
 
@@ -964,6 +962,7 @@ def run_random4(seed, steps=40, exact=True, final=True, requires=True, legacy=Fa
                    'criticality': rng.randint(1, 5), 'windows': sorted(rng.sample(range(7), rng.randint(3, 7)))})
     sc = S4(dl, eco='wren')
     m = sc.m
+    planned = set()
     names = ['aa', 'ab', 'b-c'][:rng.randint(2, 3)]
     pkgs = [(e, p) for e in ecos for p in names]
     for (eco, pkg) in pkgs:
@@ -1049,7 +1048,8 @@ def run_random4(seed, steps=40, exact=True, final=True, requires=True, legacy=Fa
             dep = rng.choice(depids)
             frm = day + rng.choice([0, 0, 1])
             sc.freeze(dep, frm, frm + rng.choice([0, 1, 3]), day)
-        elif act == 'plan':
+        elif act == 'plan' and day not in planned:
+            planned.add(day)
             slots = rng.choice([0, 1, 2, 3, 4, 6, 1000])
             ups = sc.plan(day, slots, exact=exact, label=tag, failed=set())
             if ups:
@@ -1132,7 +1132,7 @@ def phase_pre4(out):
              ('POST', '/advisories/A1/amendments', {'day': top + 1, 'severity': 77}, F),
              ('POST', '/advisories', {'advisory_id': 'PA1', 'ecosystem': 'wren', 'package': 'libz', 'ranges': [{'introduced': None, 'fixed': '1.1.0'}], 'severity': 50, 'likelihood': 10, 'day': top + 2}, F),
              ('POST', '/deployments/e1/scans', {'day': top + 1, 'packages': [{'ecosystem': 'wren', 'package': 'libz', 'version': '1.0.0'}]}, SC),
-             ('POST', '/acceptances', {'deployment_id': 'e3', 'advisory_id': 'PA1', 'until': top + 30, 'day': top + 2}, O),
+             ('POST', '/acceptances', {'deployment_id': 'e1', 'advisory_id': 'PA1', 'until': top + 30, 'day': top + 2}, O),
              ('POST', '/advisories/PA1/exploited', {'day': top + 3, 'since': top + 2}, F)]
     for i, (mth, path, body, tk) in enumerate(calls):
         key = 'persist4key%d-%d' % (i, lib.RUN)

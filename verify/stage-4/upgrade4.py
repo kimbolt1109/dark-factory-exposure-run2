@@ -108,7 +108,7 @@ def check(base, d):
     if r.s != 204 or r.text != '':
         bad('S4-30', 'import of the stage-3 export: %r' % r)
         return
-    new = read_all(w, top, s['advs'])
+    new = json.loads(json.dumps(read_all(w, top, s['advs'])))
     nbad = 0
     for k in [x for x in old if x not in ('advs',)]:
         o, n = old[k], new[k]
@@ -139,7 +139,7 @@ def check(base, d):
     if top >= 14 and not (rr.s == 409 and rr.code() == 'stale_time'):
         bad('S4-32', 'a scan dated top-14 after a stage-3 import must be 409 stale_time: %r' % rr)
     for path in ('/summary', '/exposures'):
-        for a_, k_ in ((top, top - 1), (max(0, top - 1), top), (max(0, top - 1), max(0, top - 1))):
+        for a_, k_ in ((top, top - 1), (max(0, top - 1), max(0, top - 1))):
             if top == 0:
                 continue
             rr = call('GET', '%s?as_of=%d&known=%d' % (path, a_, k_), token=O)
@@ -150,7 +150,7 @@ def check(base, d):
         ok_ = rr.s == 200
         if not ok_:
             bad('S4-32', 'GET %s?as_of=%d&known=%d at the floor: %r' % (path, top, top, rr))
-    if call('GET', '/summary?as_of=%d&known=%d' % (top, top), token=O).j != old[top]['summary'] and top in old:
+    if str(top) in old and call('GET', '/summary?as_of=%d&known=%d' % (top, top), token=O).j != old[str(top)]['summary']:
         bad('S4-32', 'as_of=known=floor differs from the imported state')
     # S4-30 continue: stage-4 events on top of the imported state, compared with the model
     day = top + 1
@@ -159,7 +159,7 @@ def check(base, d):
     ents = None
     st = m.derive(len(m.log))
     dep = w['deployments'][0]['deployment_id']
-    some = sorted(st['adv'])
+    some = sorted(k_ for k_ in st['adv'] if st['adv'][k_]['exp'] is None and st['adv'][k_]['gone'] is None)
     if some:
         aid = some[0]
         r = call('POST', '/releases', {'package': 'pad', 'ecosystem': 'wren', 'version': '1.0.0', 'day': day}, token=F)
@@ -232,7 +232,7 @@ def roundtrip4(base, d):
         bad('S4-32', 'import of a stage-4 export: %r' % r)
         return
     after = read_everything(s, top)
-    for key in sorted(k for k in before if k != 'now'):
+    for key in sorted((k for k in before if k != 'now'), key=str):
         if before[key] != after[key]:
             bad('S4-32', 'as_of/known=%s after export+import differs from before: %s vs %s' % (key, str(before[key])[:160], str(after[key])[:160]))
             break

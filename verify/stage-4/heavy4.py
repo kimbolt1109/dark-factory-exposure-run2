@@ -96,6 +96,12 @@ class FastModel(Model3):
         self.memo = {}
         self.viacache = {}
 
+    def exposure_view(self, team=None, eco=None):
+        rows = Model3.exposure_view(self, team, eco)
+        for r in rows:
+            r['accepted_until'] = None   # the stage-3 part of the volume has no acceptances
+        return rows
+
     def release(self, *a, **k):
         self.memo = {}
         Model3.release(self, *a, **k)
@@ -372,21 +378,23 @@ def main():
         from lib4 import amend as amend4, flag as flag4, accept as accept4, summ4, exps4, dep4
         TEAM = lambda i: 'tk' + letters(i % 20)
         base_day = 14
-        # 4a: 120 amendments over days 14..20 (ranges with 10 pieces, severities), timed
-        for k in range(120):
-            aid, eco, pkg, rg, sev, lik = advs[(k * 5) % NADV]
-            day = base_day + k // 20
-            if k % 2:
-                r = amend4(aid, day, ranges=ranges_for(eco, k + 1), severity=(sev + 31) % 101)
-            else:
-                r = amend4(aid, day, severity=(sev + 17 * k) % 101)
-            note('amendment (up to 10 ranges, ~300 exposures affected)', r)
-            if r.s != 200:
-                FAIL.append('amendment %s day %d -> %r' % (aid, day, r))
-                raise SystemExit
+        # 4a: 120 amendments over days 14..19 (ranges with 10 pieces, severities), timed; posted at the start of their day so that the log is in day order
+        def amendments_of(day):
+            for k in range((day - base_day) * 20, (day - base_day) * 20 + 20):
+                aid, eco, pkg, rg, sev, lik = advs[(k * 5) % NADV]
+                if k % 2:
+                    r = amend4(aid, day, ranges=ranges_for(eco, k + 1), severity=(sev + 31) % 101)
+                else:
+                    r = amend4(aid, day, severity=(sev + 17 * k) % 101)
+                note('amendment (up to 10 ranges, ~300 exposures affected)', r)
+                if r.s != 200:
+                    FAIL.append('amendment %s day %d -> %r' % (aid, day, r))
+                    raise SystemExit
         # 4b: every deployment is scanned on days 14..28 (30 packages, versions rotate), each scan opens/closes many exposures
         late_dates = {}
         for day in range(base_day, 29):
+            if day < base_day + 6:
+                amendments_of(day)
             for i in range(day % 5, 300, 5):
                 d = deps[i]
                 ents = sorted((e, p, V(e, (i + day) % 4)) for e, p in runs(i))
@@ -535,7 +543,7 @@ def main():
                 after = (summ3(O).j, exps3(O, limit=500).j)
                 if before != after:
                     FAIL.append('state after import differs from state at export')
-                for d in sorted(k_ for k_ in snaps if not isinstance(k_, tuple)):
+                for d in sorted(k_ for k_ in snaps if not isinstance(k_, tuple) and k_ < base_day - 1):   # flags with since = 13 change what day 13 and later show
                     read_past(d, 'after import')
                 for day in (16, 20, 24, 28):
                     sn = snaps[('s4', day)]
