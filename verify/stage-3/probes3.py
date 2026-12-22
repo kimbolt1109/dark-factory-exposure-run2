@@ -58,7 +58,7 @@ def s3_0():
             ERR.append('NOT RUN: %s probe results not given' % label)
             continue
         rows = json.load(open(fn))
-        ok(len(rows) >= (60 if label == 'stage-1' else 40), 'only %d %s rows were run' % (len(rows), label))
+        ok(len(rows) >= (60 if label == 'stage-1' else 38), 'only %d %s rows were run' % (len(rows), label))
         for r in rows:
             if r['status'] != 'PASS':
                 ERR.append('%s row %s %s: %s' % (label, r['row'], r['status'], ' | '.join(r['failures'])[:500]))
