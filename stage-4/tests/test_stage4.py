@@ -102,7 +102,7 @@ class Amendments(Base4):
             s, b = self.post("/advisories/ADV-1/" + path, body, "feedtok")
             self.assertEqual((s, b["error"]["code"]), (409, "withdrawn"), path)
         # a scan after the withdrawal opens nothing
-        self.assertEqual(self.scan3("d2", 6, tidal="3.2.0")[0], 200)
+        self.assertEqual(self.scan3("d2", 7, tidal="3.2.0")[0], 200)
         self.assertEqual(self.rows(), [])
         # a new advisory record carries both fields, null
         s, b = self.adv3("ADV-2", "tidal", "3.6.0", 7)
@@ -132,16 +132,16 @@ class Late(Base4):
     def test_late_scans(self):
         self.world()
         self.assertEqual(self.rel("tidal", "3.8.0", day=20)[0], 201)
-        s, b = self.scan3("d2", 6, tidal="3.2.0")
+        s, b = self.scan3("d2", 7, tidal="3.2.0")
         self.assertEqual(s, 200, b)
         e = {x["deployment_id"]: x for x in self.exps()[1]["exposures"]}
-        self.assertEqual((e["d2"]["opened_day"], e["d2"]["fix_by"]), (6, 96))
-        self.assertEqual(self.rows(as_of="6"), [("d1", "ADV-1"), ("d2", "ADV-1")])
-        self.assertEqual(self.rows(as_of="5"), [("d1", "ADV-1")])
-        self.assertEqual(self.get("/deployments/d2?as_of=5", "opstok")[1]["deployment"]["last_scan_day"], None)
-        self.assertEqual(self.get("/deployments/d2?as_of=6", "opstok")[1]["deployment"]["last_scan_day"], 6)
+        self.assertEqual((e["d2"]["opened_day"], e["d2"]["fix_by"]), (7, 97))
+        self.assertEqual(self.rows(as_of="7"), [("d1", "ADV-1"), ("d2", "ADV-1")])
+        self.assertEqual(self.rows(as_of="6"), [("d1", "ADV-1")])
+        self.assertEqual(self.get("/deployments/d2?as_of=6", "opstok")[1]["deployment"]["last_scan_day"], None)
+        self.assertEqual(self.get("/deployments/d2?as_of=7", "opstok")[1]["deployment"]["last_scan_day"], 7)
         self.assertEqual(self.scan3("d2", 5, tidal="3.2.0")[0], 409)       # 15 days lower
-        s, b = self.scan3("d2", 6, tidal="3.2.0")
+        s, b = self.scan3("d2", 7, tidal="3.2.0")
         self.assertEqual(s, 200)
         # the highest day stays
         self.assertEqual(self.get("/summary", "opstok")[1]["day"], 20)
@@ -173,7 +173,7 @@ class Known(Base4):
     def test_known_cuts_the_log(self):
         self.world()
         self.assertEqual(self.rel("tidal", "3.8.0", day=12)[0], 201)
-        self.assertEqual(self.scan3("d2", 6, tidal="3.2.0")[0], 200)      # late, accepted after day 12
+        self.assertEqual(self.scan3("d2", 7, tidal="3.2.0")[0], 200)      # late, accepted after day 12
         self.assertEqual(self.rows(as_of="8"), [("d1", "ADV-1"), ("d2", "ADV-1")])
         self.assertEqual(self.rows(as_of="8", known="12"), [("d1", "ADV-1"), ("d2", "ADV-1")])
         self.assertEqual(self.rows(as_of="8", known="11"), [("d1", "ADV-1")])
@@ -205,7 +205,7 @@ class Known(Base4):
     def test_survives_restart_and_export_import(self):
         self.world()
         self.assertEqual(self.rel("tidal", "3.8.0", day=12)[0], 201)
-        self.assertEqual(self.scan3("d2", 6, tidal="3.2.0")[0], 200)
+        self.assertEqual(self.scan3("d2", 7, tidal="3.2.0")[0], 200)
         self.assertEqual(self.amend("ADV-1", 12, severity=10)[0], 200)
         q = ("/exposures?as_of=8&known=11", "/exposures?as_of=8", "/summary?as_of=8&known=11",
              "/summary?as_of=7&known=12", "/exposures", "/summary", "/deployments/d2?as_of=7")
@@ -233,20 +233,20 @@ class Accepted(Base4):
 
     def test_accepted_exposures(self):
         self.world()
-        s, b = self.grant("tokaaa", "d1", "ADV-1", 20, 5)
+        s, b = self.grant("tokaaa", "d1", "ADV-1", 25, 8)
         self.assertEqual((s, b), (201, {"acceptance": {"deployment_id": "d1", "advisory_id": "ADV-1",
-                                                        "from": 5, "until": 20}}))
+                                                        "from": 8, "until": 25}}))
         e = self.exps()[1]["exposures"][0]
-        self.assertEqual((e["accepted_until"], e["overdue"]), (20, False))
+        self.assertEqual((e["accepted_until"], e["overdue"]), (25, False))
         self.assertEqual(self.get("/summary", "opstok")[1]["risk"], 0)
-        s = self.get("/summary?as_of=4", "opstok")[1]
+        s = self.get("/summary?as_of=7", "opstok")[1]
         self.assertEqual((s["risk"], s["open_exposures"]), (150, 1))
-        self.assertIsNone(self.exps(as_of="4")[1]["exposures"][0]["accepted_until"])
+        self.assertIsNone(self.exps(as_of="7")[1]["exposures"][0]["accepted_until"])
         # overlapping acceptances: the highest until counts; it ends and the weight comes back
-        self.assertEqual(self.grant("opstok", "d1", "ADV-1", 30, 6)[0], 201)
+        self.assertEqual(self.grant("opstok", "d1", "ADV-1", 33, 9)[0], 201)
         self.assertEqual(self.rel("tidal", "3.8.0", day=35)[0], 201)
-        self.assertEqual(self.exps(as_of="10")[1]["exposures"][0]["accepted_until"], 30)
-        self.assertEqual(self.get("/summary?as_of=31", "opstok")[1]["risk"], 150)
+        self.assertEqual(self.exps(as_of="12")[1]["exposures"][0]["accepted_until"], 33)
+        self.assertEqual(self.get("/summary?as_of=34", "opstok")[1]["risk"], 150)
         self.assertEqual(self.rel("tidal", "3.9.0", day=100)[0], 201)
         e = self.exps()[1]["exposures"][0]
         self.assertEqual((e["accepted_until"], e["overdue"]), (None, True))
