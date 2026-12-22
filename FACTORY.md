@@ -372,13 +372,41 @@ later specification in a search result.
 ## 9. Genericity
 
 The mandates contain no track vocabulary; the changes for this run (section 2) are about
-time limits, measurement and adoption, not about exposure. After the run we started
-the same four mandates on the event's practice track, with only the stage message changed. That
-test stopped before its first verdict, so it proves nothing: reuse on another problem is still
-untested. On a problem with no
-quantitative objective, the metrics seat measures "any quantitative objective the
-specification defines" (`mandates/metrics.md`), so it is left with timing responses at the
-stated data limits and running any supplied audit.
+time limits, measurement and adoption, not about exposure.
+
+After this run we tested that on another specification: the event's practice track, a shared
+counter service. A new room and a new repository got the same four mandates, byte for byte.
+Six lines of the stage message changed: the track, the two check commands, the path of the
+specification, the objective rule (none here) and the closing line that mentions it.
+
+| Stage | Message | Probe list, before any code | First revision | Verdict | Accepted |
+|---|---|---|---|---|---|
+| 1 | 23:43:27 | `3cc62e9`, 23:54 | `50795a9`, 23:59 | PASS, 00:09 | 00:10:35, 27 minutes after the message |
+
+The verifier passed the first revision from a fresh clone: 8 of 8 supplied checks and 23 of 23
+probes of its own. Builder chose Go, where the submitted run chose Python. Metrics answered
+that the stage has no quantitative objective, and measured nothing.
+
+What this does and does not show:
+
+- It shows that the four seats, their handoffs and the acceptance rule work on a specification
+  the mandates never mention.
+- It is a small one. Its stage 1 has 311 words; this track's has 2,259. Nothing was blocked, so the test
+  says nothing about how the seats fix a wrong revision there.
+- The practice track was not new to us. An earlier version of the mandates was rehearsed on its
+  first stage on 20 December, before the first run.
+- The seats asked for the model alias `sonnet`. It gave Claude Sonnet 5.6 in this test and
+  Sonnet 5.5 in the submitted run.
+- It was the second try. The first, at 21:53, had a revision but no verdict when a restart outside the room stopped
+  Band at 22:52.
+
+The messages, the seats' files, the code and the commit list are in `examples/practice-track/`.
+None of it is part of the submitted run: its room, tokens and cost are not in `room.json` or
+`usage.json`.
+
+On a problem with no quantitative objective, the metrics seat measures "any quantitative
+objective the specification defines" (`mandates/metrics.md`), so it is left with timing
+responses at the stated data limits and running any supplied audit.
 
 ## 10. Reused tools and credits
 
@@ -411,4 +439,4 @@ stated data limits and running any supplied audit.
 - Rulings where the specification is open (`ledger/`) could differ from a hidden check: body
   forms of `POST /tokens`, 404 for unknown routes, a case-insensitive `Bearer`, unknown query
   parameters ignored, and which refusals are stored for retries.
-- We have finished runs with these mandates on this track only (section 9).
+- On another specification we have finished one small stage with these mandates (section 9).

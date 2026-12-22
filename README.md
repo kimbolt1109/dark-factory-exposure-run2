@@ -46,7 +46,7 @@ public at https://github.com/kimbolt1109/dark-factory-exposure. FACTORY.md says 
 
 | Criterion | Where to look |
 |---|---|
-| Factory, generic | `mandates/`: four files, 427 to 540 words, that never mention this track. The event's own `harness check` searches them for the track's vocabulary, and the badge above runs it on every push (step "Repository check"). FACTORY.md section 9 says what is untested |
+| Factory, generic | `mandates/`: four files, 427 to 540 words, that never mention this track. The event's own `harness check` searches them for the track's vocabulary, and the badge above runs it on every push (step "Repository check"). After the run, the same mandates had stage 1 of the event's practice track accepted in 27 minutes, with six lines of the stage message changed. FACTORY.md section 9 says what that does not show |
 | Factory, effective | the table above; `ledger/` has 163 rows, one per requirement, and lead marked 75 of them as covered by no supplied check (column Cover, N); verifier wrote a probe for each row; `verify/stage-N/verdicts/` has one file per verdict |
 | Factory, reusable | [the recipe](FACTORY.md#stand-it-up-for-a-different-problem) opens FACTORY.md section 2; section 5 gives each design choice and what it cost, section 6 time and spend by stage and seat; `dispatch/` holds the four messages as sent |
 | Exposure score | the quarters behind the table above: `table.md` in `measure/results/r1e-cand/`, `s2r1-cand/`, `s3r1-b/` and `s4r1-net/`, starting policy against our planner, with audits and response times; the 32 on GitHub are in [run 51059392370](https://github.com/kimbolt1109/dark-factory-exposure-run2/actions/runs/51059392370). The other folders hold the rounds behind each decision. Plays that timed out or were stopped are not all there; FACTORY.md section 8 names the one that met the known fault |
@@ -111,6 +111,7 @@ Stage 2 lets a team freeze a deployment. The supplied tests never send a malform
 | `stage-1/` to `stage-4/` | one complete service per stage: Dockerfile, RUN.md, source, tests |
 | `ledger/`, `verify/`, `measure/`, `status.md` | what the seats wrote while they worked |
 | `docs/` | the room viewer, made by the human side after the run from `room.json` (`python docs/extract.py room.json . docs/run.json`), and the dashboard with recorded answers |
+| `examples/practice-track/` | the same four mandates on the event's practice track: one small stage, tested after the run and not part of it |
 | `evidence/` | the text of the first run's log that lead printed |
 | `docs/deck.pdf` | the slides |
 | `tools/` | three wrappers for Linux tools, the daemon launcher, the seats' Claude settings, and a check that no seat saw a later stage early |

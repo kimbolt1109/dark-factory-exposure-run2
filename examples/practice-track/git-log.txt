@@ -1,0 +1,6 @@
+82b71f0b361d9e860164749a27bd8da852811e75  2026-12-23 00:10:26 +09:00  lead  Stage 1 accepted at 50795a9: status and ledger
+78fc4490449309e8c7d177c0e37ea276ce20fef5  2026-12-23 00:09:52 +09:00  verifier  Stage 1 verdict: PASS 50795a910ce6ef9f3189618e0c1ee8333a6fc7bb
+50795a910ce6ef9f3189618e0c1ee8333a6fc7bb  2026-12-22 23:59:47 +09:00  builder  Stage 1: shared counter service in Go, standard library only
+3cc62e9449481d47c80d69285731781ad0a47a11  2026-12-22 23:54:25 +09:00  verifier  Stage 1 probe list, written from the ledger before any stage code
+504e471f231a796a4fa78aea270e30ae0b70fa29  2026-12-22 23:45:04 +09:00  lead  Stage 1 requirements ledger and status file
+d280799d52fe3d1188acb33c0105fcf817308ea9  2026-12-22 23:38:45 +09:00  factory-setup  Factory setup: the same four mandates, MIT licence, line endings
