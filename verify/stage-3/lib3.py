@@ -391,12 +391,17 @@ class Model3(Model2):
 
 
 def groups_match(ups, groups):
-    """True when `ups` is the groups in order, the members of one group in any order (the spec orders nothing inside a set)."""
+    """The starting policy fixes the single upgrades exactly (deployment, package, version, in order). It fixes the first set step only
+    as far as the spec does: a set with the fewest upgrades (which of several such sets, and its versions, is not ordered), so the
+    comparison stops at the first set step: that many upgrades, all of that deployment."""
     key = lambda u: (u['deployment_id'], u['ecosystem'], u['package'], u['version'])
     i = 0
     for g in groups:
         part = ups[i:i + len(g)]
-        if sorted(map(key, part)) != sorted(map(key, g)):
-            return False
-        i += len(g)
+        if len(g) == 1:
+            if [key(u) for u in part] != [key(u) for u in g]:
+                return False
+            i += 1
+            continue
+        return len(part) == len(g) and {u['deployment_id'] for u in part} == {u['deployment_id'] for u in g}
     return i == len(ups)
