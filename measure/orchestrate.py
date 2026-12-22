@@ -208,6 +208,7 @@ def main():
     ap.add_argument("--parallel", type=int, default=2)
     ap.add_argument("--player", choices=("host", "container"), default="host")
     ap.add_argument("--counts", default="", help="profile=count,... overrides --seeds")
+    ap.add_argument("--ref-from", help="take the starting-policy losses from this earlier round")
     ap.add_argument("--seed-round", help="take the seeds of this earlier round name")
     ap.add_argument("--reuse", help="results folder of an earlier round whose reference build "
                     "losses and baseline target runs are reused (label of that target = --baseline)")
@@ -224,6 +225,11 @@ def main():
         sh(["docker", "network", "create", "--internal", NETWORK])
     jobs = [(p, s) for p in args.profiles for s in seeds_for(seed_name, p, count_for(args, p))]
     refs, runs = {}, {}
+    if args.ref_from:
+        for line in open(os.path.join(HERE, "results", args.ref_from, "runs.jsonl")):
+            row = json.loads(line)
+            if "reference" in row:
+                refs[(row["reference"]["profile"], row["reference"]["seed"])] = row["reference"]
     if args.reuse:
         for line in open(os.path.join(HERE, "results", args.reuse, "runs.jsonl")):
             row = json.loads(line)
@@ -247,6 +253,8 @@ def main():
     if STAGE == "3":    # the starting policy's loss is the baseline target's own run, same seed
         for (p, s), ref in refs.items():
             b = runs.get((args.baseline, p, s), {})
+            if ref.get("reference_loss") is not None:
+                continue
             if "first" in b:
                 ref["reference_loss"] = b["first"]["loss"]
                 ref["reference_audit"] = b["first"]["audit"]
