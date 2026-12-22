@@ -7,7 +7,7 @@ import random
 import unittest
 
 from app.eco import parse
-from app.planner import REFERENCE
+from app.planner import NET, REFERENCE
 from app.state import State
 from tests.test_service import Base, Service, RESET
 
@@ -431,6 +431,20 @@ class Rules(unittest.TestCase):
             nonempty += bool(plan)
             self.check(st, day, slots, plan)
         self.assertGreater(nonempty, 40)
+
+    def test_random_worlds_net(self):
+        """The net strategy's plans satisfy rules 1 to 4 and are repeatable."""
+        rnd = random.Random(77)
+        nonempty = 0
+        for trial in range(250):
+            st, _ = build3(rnd)
+            day = rnd.randrange(0, 21)
+            slots = rnd.randrange(0, 5)
+            plan = NET.plan(st, day, slots)
+            self.assertEqual(plan, NET.plan(st, day, slots))
+            nonempty += bool(plan)
+            self.check(st, day, slots, plan)
+        self.assertGreater(nonempty, 20)
 
 
 if __name__ == "__main__":

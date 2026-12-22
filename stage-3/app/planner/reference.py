@@ -142,9 +142,10 @@ class _Plan:
 class ReferenceStrategy:
     name = "reference"
 
-    def plan(self, state, day, slots):
+    def plan(self, state, day, slots, seed=None):
         """Return [(deployment_id, ecosystem, package, version text)] in the
-        order added."""
+        order added. `seed` is a _Plan that already holds upgrades (made by
+        another strategy with the same checks): the walks go on from it."""
         if slots <= 0:
             return []
         dow = day % 7
@@ -188,7 +189,7 @@ class ReferenceStrategy:
         else:
             heapify(cands)
             ordered = _heap_order(cands)
-        plan = _Plan(state, slots)
+        plan = seed if seed is not None else _Plan(state, slots)
         reqs = state.any_reqs
         blocked = []
         moved = plan.moved

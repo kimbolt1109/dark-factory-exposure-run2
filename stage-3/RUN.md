@@ -30,14 +30,16 @@ to shut down. To also keep it across `docker rm`, mount a volume: `-v exposure-d
 | `app/journal.py` | checksummed append-only journal, group commit, torn-tail recovery |
 | `app/transfer.py`, `app/import_stage1.py` | `/_test/export` and `/_test/import` documents (stage 3 keeps the history behind `as_of`); readers of the stage-2 and stage-1 documents (the `as_of` floor is the highest day the old document records) |
 | `app/dashboard.py` | the dashboard page (inline HTML, CSS and JavaScript, no external host) |
-| `app/planner/` | planner strategies behind one interface; `reference.py` is the stage-3 starting policy (stage-2 policy with rule 3 on requirements, and the set step for exposures no single upgrade closes) and the default; its work is bounded by a count of operations, past which the plan so far is the answer |
+| `app/planner/` | planner strategies behind one interface; `net.py` is the default (best net gain first); `reference.py` is the stage-3 starting policy (stage-2 policy with rule 3 on requirements, and the set step for exposures no single upgrade closes) and the fallback; its work is bounded by a count of operations, past which the plan so far is the answer |
 | `app/server.py`, `app/__main__.py` | HTTP/1.1 server and start-up |
 
 ## Planner configuration
 
-`app/config.py` holds `DEFAULT_STRATEGY = "reference"`. The environment variable `PLANNER_STRATEGY`
-selects another registered strategy; an unknown name uses the reference. The stage-2 `net_new` strategy is not
-carried into stage 3: it knows nothing of requirements and could break rule 3. Plans never depend on the clock.
+`app/config.py` holds `DEFAULT_STRATEGY = "net"`. The environment variable `PLANNER_STRATEGY`
+selects another registered strategy; `PLANNER_STRATEGY=reference` gives the stage-3 starting policy, which is also the fallback of `net`
+(an unknown name uses the reference). `net` (module `app/planner/net.py`) takes the single upgrade with the best net gain that rule 3 and the slots allow,
+again and again, then lets the reference go on from that plan (its walks and set step), so rules 1-4 hold as for the reference; past an
+operation count, or with more than 40,000 open exposures, the whole plan is the reference's. Plans never depend on the clock.
 
 ## Local checks
 
