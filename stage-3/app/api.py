@@ -187,7 +187,7 @@ class App:
         return 204, None
 
     def _import(self, req):
-        st = transfer.import_doc(self._json_body(req))
+        st = transfer.import_doc(self._json_body(req), req.body)
         self._install(st)
         return 204, None
 

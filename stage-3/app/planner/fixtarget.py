@@ -57,12 +57,22 @@ def fix_target(state, adv, vt, text):
     return result
 
 
-def closers(state, adv, vt):
-    """Every release newer than `vt`, not yanked, outside all ranges of `adv`,
-    oldest first, as (order key, text as released)."""
+def closing_versions(state, adv, vt, text):
+    """Every release newer than `vt` (spelled `text`), not yanked, outside all
+    ranges of `adv`, oldest first, as a tuple of (order key, text as released).
+    Remembered with the fix target (same cache, same reset)."""
     rel = state.releases.get(adv.pkey)
     if rel is None:
-        return
+        return ()
+    cache = adv.fixc
+    if adv.fixg != (len(rel.vers), len(rel.yanked)):
+        cache = adv.fixc = {}
+        adv.fixg = (len(rel.vers), len(rel.yanked))
+    key = (1, text)
+    got = cache.get(key)
+    if got is not None:
+        return got
+    out = []
     vers = rel.vers
     n = len(vers)
     yanked = rel.yanked
@@ -75,10 +85,15 @@ def closers(state, adv, vt):
                 jump = hi
         if jump is None:
             if r not in yanked:
-                yield r, rel.strs[i]
+                out.append((r, rel.strs[i]))
             i += 1
             continue
         i = bisect_left(vers, jump, i)
+    got = tuple(out)
+    if len(cache) >= _CACHE_LIMIT:
+        cache.clear()
+    cache[key] = got
+    return got
 
 
 def joinable(state, adv, vt, group_keys):

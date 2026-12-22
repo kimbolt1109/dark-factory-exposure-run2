@@ -66,14 +66,14 @@ def _dep_hist_frag(st, dep):
 
 
 def _open_frag(st, dep_id, advs):
+    # advisory ids are limited to letters, digits and _ . : - : no escaping needed
     exps = st.exposures
-    return json.dumps([[a, exps[(dep_id, a)].opened_day] for a in advs], separators=_COMPACT)
+    return "[%s]" % ",".join(['["%s",%d]' % (a, exps[(dep_id, a)].opened_day) for a in advs])
 
 
 def _past_frag(st, dep_id):
-    rows = [[e.adv.id, e.opened_day, e.closed_day]
-            for e in st.lives.get(dep_id, ()) if e.closed_day is not None]
-    return json.dumps(rows, separators=_COMPACT) if rows else None
+    rows = st.closed.get(dep_id)
+    return "[%s]" % ",".join(rows) if rows else None
 
 
 def _simple(st):
@@ -156,7 +156,7 @@ def _parts(st):
     pf = st._past_frag
     items = []
     for dep_id in st.dep_sorted:
-        if dep_id not in st.lives:
+        if dep_id not in st.closed:
             continue
         f = pf.get(dep_id, False)
         if f is False:
@@ -231,7 +231,7 @@ def export_doc(st):
 
 # ----- import ---------------------------------------------------------------
 
-def import_doc(doc):
+def import_doc(doc, raw=None):
     """Build a State from a stage-3, stage-2 or stage-1 document; raise Invalid
     for anything else."""
     try:
@@ -240,23 +240,41 @@ def import_doc(doc):
         if doc["format"] == import_stage1.MARK:
             return import_stage1.import_doc(doc)
         if doc["format"] == MARK2:
-            return _import(doc, MARK2, _KEYS2)
+            return _import(doc, MARK2, _KEYS2, None)
         if doc["format"] != MARK:
             raise Invalid("not an exported document")
-        return _import(doc, MARK, _KEYS)
+        return _import(doc, MARK, _KEYS, raw)
     except Invalid:
         raise
     except Exception as exc:  # any malformed content
         raise Invalid("not an exported document: %s" % type(exc).__name__)
 
 
-def _import(doc, mark, keys):
+def _payload_in(doc, raw):
+    """The payload text of a document exactly as this service writes it, cut
+    from the raw body when its digest matches (it then is what the digest was
+    made from); None otherwise."""
+    if raw is None or type(doc["digest"]) is not str:
+        return None
+    head = ('{"format":"%s","digest":"%s","payload":' % (MARK, doc["digest"])).encode("utf-8")
+    if not raw.startswith(head) or not raw.endswith(b"}"):
+        return None
+    cut = raw[len(head):-1]
+    if hashlib.sha256(cut).hexdigest() != doc["digest"]:
+        return None
+    return cut.decode("utf-8")
+
+
+def _import(doc, mark, keys, raw):
     p = doc["payload"]
     if type(p) is not dict or set(p) != set(keys):
         raise Invalid("not an exported document")
-    if doc["digest"] != _digest_of(_text(p)):
-        raise Invalid("digest mismatch")
     full = mark == MARK
+    ptext = _payload_in(doc, raw) if full else None
+    if ptext is None:
+        ptext = _text(p)
+        if doc["digest"] != _digest_of(ptext):
+            raise Invalid("digest mismatch")
     st = State()
     for t in p["teams"]:
         st.teams.add(t["team_id"])
@@ -309,23 +327,30 @@ def _import(doc, mark, keys):
         st._attach_advisory(Adv(a["advisory_id"], pkey, out, tup,
                                 a["severity"], a["likelihood"],
                                 a["published_day"], a["exploited_day"]))
+    advs = st.advs
+    ecos = list(st.dep_exps_eco)
     for dep_id, rows in p["exposures"].items():
         dep = st.deps[dep_id]
+        pk = dep.pkgs
         ids = []
+        per = {eco: [] for eco in ecos}
         lives = st.lives.setdefault(dep_id, [])
         for row in rows:
-            adv_id, opened = row[0], row[1]
-            adv = st.advs[adv_id]
-            text, key = dep.pkgs[adv.pkey]
+            adv_id = row[0]
+            opened = row[1]
+            adv = advs[adv_id]
+            pkey = adv.pkey
+            text, key = pk[pkey]
             e = Exp(dep, adv, text, key, opened, opened + fix_days(adv.severity))
             st.exposures[(dep_id, adv_id)] = e
             lives.append(e)
             ids.append(adv_id)
+            per[pkey[0]].append(adv_id)
         ids.sort()
         st.dep_exps[dep_id] = ids
-        for eco in st.dep_exps_eco:
-            sub = [a for a in ids if st.advs[a].pkey[0] == eco]
+        for eco, sub in per.items():
             if sub:
+                sub.sort()
                 st.dep_exps_eco[eco][dep_id] = sub
     if full:
         for dep_id, rows in p["past"].items():
@@ -336,10 +361,15 @@ def _import(doc, mark, keys):
                 e = Exp(dep, adv, None, None, opened, opened + fix_days(adv.severity))
                 e.closed_day = closed
                 lives.append(e)
+                st.closed.setdefault(dep_id, []).append('["%s",%d,%d]' % (adv_id, opened, closed))
     for plan in p["plans"]:
         st.plans[plan["day"]] = plan
     st.max_day = p["max_day"]
     st.floor = p["floor"] if full else p["max_day"]
     for entry in p["idem"]:
         st.put_idem(entry)
+    if full:
+        # the document is what this state exports (the text the digest was made
+        # from), so the export is already at hand
+        st._export = (st.mut, '{"format":"%s","digest":"%s","payload":%s}' % (MARK, doc["digest"], ptext))
     return st

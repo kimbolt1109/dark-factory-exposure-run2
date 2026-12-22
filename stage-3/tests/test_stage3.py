@@ -40,94 +40,94 @@ class Http(Base):
 
 class Requires(Http):
     def test_requires_are_echoed_and_default_to_empty(self):
-        s, b = self.rel("api", "1.0.0", req("libz", "1.0.0", "2.0.0"))
-        self.assertEqual((s, b["release"]["requires"]), (201, [req("libz", "1.0.0", "2.0.0")]))
-        s, b = self.rel("libz", "1.0.0")
+        s, b = self.rel("harbor", "3.2.0", req("tidal", "3.2.0", "4.1.0"))
+        self.assertEqual((s, b["release"]["requires"]), (201, [req("tidal", "3.2.0", "4.1.0")]))
+        s, b = self.rel("tidal", "3.2.0")
         self.assertEqual((s, b["release"]["requires"]), (201, []))
-        s, b = self.post("/releases", {"ecosystem": "wren", "package": "x", "version": "1.0.0",
+        s, b = self.post("/releases", {"ecosystem": "wren", "package": "x", "version": "3.2.0",
                                        "day": 0, "requires": []}, "feedtok")
         self.assertEqual((s, b["release"]["requires"]), (201, []))
 
     def test_requires_validation(self):
         bad = [
             None, "x", {}, [1], [{"package": "a"}], [{"range": {"introduced": None, "fixed": None}}],
-            [req("api")],                                    # its own package
-            [req("a"), req("a", "1.0.0")],                   # twice
+            [req("harbor")],                                    # its own package
+            [req("a"), req("a", "3.2.0")],                   # twice
             [req("a%d" % i) for i in range(11)],             # too many
-            [req("a", "2.0.0", "1.0.0")],                    # empty range
+            [req("a", "4.1.0", "3.2.0")],                    # empty range
             [req("a", "x1", None)],                          # not a version
             [req("bad name")],
             [{"package": "a", "range": {"introduced": None}}],
             [{"package": "a", "range": {"introduced": None, "fixed": None}, "more": 1}],
         ]
         for i, requires in enumerate(bad):
-            s, b = self.post("/releases", {"ecosystem": "wren", "package": "api", "version": "1.0.0",
+            s, b = self.post("/releases", {"ecosystem": "wren", "package": "harbor", "version": "3.2.0",
                                            "day": 0, "requires": requires}, "feedtok")
             self.assertEqual((s, b["error"]["code"]), (422, "validation_failed"), (i, requires))
         ten = [req("a%d" % i) for i in range(10)]
-        self.assertEqual(self.rel("api", "1.0.0", *ten)[0], 201)
+        self.assertEqual(self.rel("harbor", "3.2.0", *ten)[0], 201)
 
-    def test_via_names_the_top_level_packages(self):
-        for v in ("1.0.0", "1.1.0"):
-            self.rel("libz", v)
-        self.rel("api", "1.0.0", req("libz", "1.0.0", "2.0.0"))
-        self.rel("worker", "1.0.0", req("libz", "1.0.0", None))
-        self.adv3("A1", "libz", "1.1.0", 0)
-        self.assertEqual(self.scan3("d1", 0, api="1.0.0", worker="1.0.0", libz="1.0.0")[0], 200)
+    def test_exposure_lists_the_packages_that_pull_it_in(self):
+        for v in ("3.2.0", "3.4.0"):
+            self.rel("tidal", v)
+        self.rel("harbor", "3.2.0", req("tidal", "3.2.0", "4.1.0"))
+        self.rel("dock", "3.2.0", req("tidal", "3.2.0", None))
+        self.adv3("ADV-1", "tidal", "3.4.0", 0)
+        self.assertEqual(self.scan3("d1", 0, harbor="3.2.0", dock="3.2.0", tidal="3.2.0")[0], 200)
         rows = self.exps()[1]["exposures"]
-        self.assertEqual([(e["package"], e["via"]) for e in rows], [("libz", ["api", "worker"])])
+        self.assertEqual([(e["package"], e["via"]) for e in rows], [("tidal", ["dock", "harbor"])])
 
     def test_via_chain_cycle_and_standalone(self):
         for p in ("a", "b", "c", "x", "y", "z"):
-            self.rel(p, "1.0.0", *{"a": [req("b")], "b": [req("c")], "x": [req("y")],
+            self.rel(p, "3.2.0", *{"a": [req("b")], "b": [req("c")], "x": [req("y")],
                                    "y": [req("x")], "c": [], "z": []}[p])
         for p in ("a", "b", "c", "x", "y", "z"):
-            self.adv3("A" + p, p, "2.0.0", 0)
-        self.scan3("d1", 0, a="1.0.0", b="1.0.0", c="1.0.0", x="1.0.0", y="1.0.0", z="1.0.0")
+            self.adv3("ADV-" + p, p, "4.1.0", 0)
+        self.scan3("d1", 0, a="3.2.0", b="3.2.0", c="3.2.0", x="3.2.0", y="3.2.0", z="3.2.0")
         got = {e["package"]: e["via"] for e in self.exps()[1]["exposures"]}
         self.assertEqual(got, {"a": ["a"], "b": ["a"], "c": ["a"], "x": [], "y": [], "z": ["z"]})
 
     def test_requirements_on_packages_not_run_do_not_count(self):
-        self.rel("libz", "1.0.0")
-        self.rel("api", "1.0.0", req("libz"), req("other"))
-        self.adv3("A1", "libz", "2.0.0", 0)
-        self.scan3("d1", 0, api="1.0.0", libz="1.0.0")
-        self.assertEqual(self.exps()[1]["exposures"][0]["via"], ["api"])
+        self.rel("tidal", "3.2.0")
+        self.rel("harbor", "3.2.0", req("tidal"), req("other"))
+        self.adv3("ADV-1", "tidal", "4.1.0", 0)
+        self.scan3("d1", 0, harbor="3.2.0", tidal="3.2.0")
+        self.assertEqual(self.exps()[1]["exposures"][0]["via"], ["harbor"])
 
     def test_plan_with_requirements(self):
-        """The spec's example: a deployment runs libz, api and worker at 1.0.0."""
-        self.rel("libz", "1.0.0")
-        self.rel("libz", "1.1.0")
-        self.rel("libz", "2.0.0")
-        self.rel("api", "1.0.0", req("libz", None, "1.1.0"))
-        self.rel("worker", "1.0.0", req("libz", None, "1.1.0"))
-        self.rel("api", "2.0.0", req("libz", "1.1.0", None))
-        self.rel("worker", "2.0.0", req("libz", "1.1.0", "2.0.0"))
-        self.adv3("A1", "libz", "1.1.0", 0)
-        self.scan3("d1", 0, api="1.0.0", worker="1.0.0", libz="1.0.0")
+        """The spec's example: a deployment runs tidal, harbor and dock at 3.2.0."""
+        self.rel("tidal", "3.2.0")
+        self.rel("tidal", "3.4.0")
+        self.rel("tidal", "4.1.0")
+        self.rel("harbor", "3.2.0", req("tidal", None, "3.4.0"))
+        self.rel("dock", "3.2.0", req("tidal", None, "3.4.0"))
+        self.rel("harbor", "4.1.0", req("tidal", "3.4.0", None))
+        self.rel("dock", "4.1.0", req("tidal", "3.4.0", "4.1.0"))
+        self.adv3("ADV-1", "tidal", "3.4.0", 0)
+        self.scan3("d1", 0, harbor="3.2.0", dock="3.2.0", tidal="3.2.0")
         s, b = self.post("/plans", {"day": 0, "slots": 3}, "opstok")
         ups = sorted((u["package"], u["version"]) for u in b["plan"]["upgrades"])
-        self.assertEqual((s, ups), (201, [("api", "2.0.0"), ("libz", "1.1.0"), ("worker", "2.0.0")]))
+        self.assertEqual((s, ups), (201, [("dock", "4.1.0"), ("harbor", "4.1.0"), ("tidal", "3.4.0")]))
         s, b = self.post("/plans", {"day": 1, "slots": 2}, "opstok")
         self.assertEqual((s, b["plan"]["upgrades"]), (201, []))
 
     def test_unreleased_required_package_is_fine(self):
-        self.assertEqual(self.rel("api", "1.0.0", req("neverseen"))[0], 201)
-        self.rel("libz", "1.0.0")
-        self.adv3("A1", "libz", "2.0.0", 0)
-        self.scan3("d1", 0, api="1.0.0", libz="1.0.0")
-        self.assertEqual(self.exps()[1]["exposures"][0]["via"], ["libz"])
+        self.assertEqual(self.rel("harbor", "3.2.0", req("neverseen"))[0], 201)
+        self.rel("tidal", "3.2.0")
+        self.adv3("ADV-1", "tidal", "4.1.0", 0)
+        self.scan3("d1", 0, harbor="3.2.0", tidal="3.2.0")
+        self.assertEqual(self.exps()[1]["exposures"][0]["via"], ["tidal"])
 
 
 class Past(Http):
     def test_exposures_summary_and_deployment_as_of(self):
-        for v in ("1.0.0", "1.1.0"):
-            self.rel("libz", v)
-        self.adv3("A1", "libz", "1.1.0", 0)
-        self.scan3("d1", 0, libz="1.0.0")
-        self.scan3("d1", 2, libz="1.1.0")
+        for v in ("3.2.0", "3.4.0"):
+            self.rel("tidal", v)
+        self.adv3("ADV-1", "tidal", "3.4.0", 0)
+        self.scan3("d1", 0, tidal="3.2.0")
+        self.scan3("d1", 2, tidal="3.4.0")
         past = self.exps(as_of=1)[1]["exposures"]
-        self.assertEqual([(e["deployment_id"], e["version"]) for e in past], [("d1", "1.0.0")])
+        self.assertEqual([(e["deployment_id"], e["version"]) for e in past], [("d1", "3.2.0")])
         self.assertEqual(self.exps()[1]["exposures"], [])
         self.assertEqual(self.exps(as_of=2)[1]["exposures"], [])
         s, b = self.get("/summary?as_of=1", "opstok")
@@ -140,12 +140,12 @@ class Past(Http):
                          (200, crit, 0))
         s, b = self.get("/deployments/d1?as_of=2", "tokaaa")
         self.assertEqual((b["deployment"]["criticality"], b["deployment"]["last_scan_day"],
-                          b["deployment"]["packages"][0]["version"]), (4, 2, "1.1.0"))
+                          b["deployment"]["packages"][0]["version"]), (4, 2, "3.4.0"))
         s, b = self.get("/deployments/d1?as_of=0", "tokaaa")
-        self.assertEqual(b["deployment"]["packages"][0]["version"], "1.0.0")
+        self.assertEqual(b["deployment"]["packages"][0]["version"], "3.2.0")
 
     def test_as_of_validation_and_before_any_scan(self):
-        self.rel("libz", "1.0.0", day=3)
+        self.rel("tidal", "3.2.0", day=3)
         for bad in ("-1", "x", "", "1.5", "99", "0x1"):
             self.assertEqual(self.get("/exposures?as_of=" + bad, "opstok")[0], 422, bad)
             self.assertEqual(self.get("/summary?as_of=" + bad, "opstok")[0], 422, bad)
@@ -157,32 +157,32 @@ class Past(Http):
         self.assertEqual(self.get("/summary?as_of=0", "opstok")[1]["open_exposures"], 0)
 
     def test_exploited_overdue_and_via_as_they_were(self):
-        for v in ("1.0.0", "1.1.0"):
-            self.rel("libz", v)
-        self.rel("api", "1.0.0", req("libz"))
-        self.adv3("A1", "libz", "1.1.0", 0, sev=95)       # fix_by 7
-        self.scan3("d1", 0, libz="1.0.0")
-        self.post("/advisories/A1/exploited", {"day": 3}, "feedtok")
-        self.scan3("d1", 5, libz="1.0.0", api="1.0.0")
-        self.scan3("d1", 9, libz="1.0.0", api="1.0.0")
+        for v in ("3.2.0", "3.4.0"):
+            self.rel("tidal", v)
+        self.rel("harbor", "3.2.0", req("tidal"))
+        self.adv3("ADV-1", "tidal", "3.4.0", 0, sev=95)       # fix_by 7
+        self.scan3("d1", 0, tidal="3.2.0")
+        self.post("/advisories/ADV-1/exploited", {"day": 3}, "feedtok")
+        self.scan3("d1", 5, tidal="3.2.0", harbor="3.2.0")
+        self.scan3("d1", 9, tidal="3.2.0", harbor="3.2.0")
         crit = self.get("/deployments/d1", "tokaaa")[1]["deployment"]["criticality"]
         at = {d: self.exps(as_of=d)[1]["exposures"][0] for d in (0, 2, 3, 5, 7, 8, 9)}
         self.assertEqual([at[d]["exploited"] for d in (0, 2, 3, 5)], [False, False, True, True])
         self.assertEqual([at[d]["overdue"] for d in (5, 7, 8, 9)], [False, False, True, True])
-        self.assertEqual([at[d]["via"] for d in (0, 2, 3)], [["libz"]] * 3)
-        self.assertEqual([at[d]["via"] for d in (5, 9)], [["api"]] * 2)
+        self.assertEqual([at[d]["via"] for d in (0, 2, 3)], [["tidal"]] * 3)
+        self.assertEqual([at[d]["via"] for d in (5, 9)], [["harbor"]] * 2)
         s, b = self.get("/summary?as_of=3", "opstok")
         self.assertEqual((b["exploited_open"], b["risk"]), (1, crit * 95 * 10))
         s, b = self.get("/summary?as_of=8", "opstok")
         self.assertEqual((b["overdue"], b["risk"]), (1, crit * 95 * 10 * 5))
 
     def test_past_survives_restart_and_export_import(self):
-        for v in ("1.0.0", "1.1.0"):
-            self.rel("libz", v)
-        self.adv3("A1", "libz", "1.1.0", 0)
-        self.scan3("d1", 0, libz="1.0.0")
-        self.scan3("d1", 2, libz="1.1.0")
-        self.scan3("d1", 4, libz="1.0.0")
+        for v in ("3.2.0", "3.4.0"):
+            self.rel("tidal", v)
+        self.adv3("ADV-1", "tidal", "3.4.0", 0)
+        self.scan3("d1", 0, tidal="3.2.0")
+        self.scan3("d1", 2, tidal="3.4.0")
+        self.scan3("d1", 4, tidal="3.2.0")
         before = [self.exps(as_of=d)[1] for d in range(5)]
         dep_before = [self.get("/deployments/d1?as_of=%d" % d, "tokaaa")[1] for d in range(5)]
         self.svc.stop()
@@ -196,25 +196,45 @@ class Past(Http):
                          dep_before)
         self.assertEqual(self.svc.call("GET", "/_test/export")[1], doc)
 
+    def test_import_from_the_exact_text_or_a_reformatted_one(self):
+        from app import transfer
+        self.rel("tidal", "3.2.0")
+        self.rel("tidal", "3.4.0")
+        self.adv3("ADV-1", "tidal", "3.4.0", 0)
+        self.scan3("d1", 0, tidal="3.2.0")
+        self.scan3("d1", 3, tidal="3.4.0")
+        text = transfer.export_text(self.svc.app.state)
+        doc = json.loads(text)
+        self.assertIsNotNone(transfer._payload_in(doc, text.encode()))
+        for raw in (text.encode(), json.dumps(doc).encode(), None):
+            st = transfer.import_doc(json.loads(text), raw)
+            self.assertEqual(transfer.export_text(st), text)
+            st._export = None
+            self.assertEqual(transfer.export_text(st), text)
+        bad = text.replace('"3.4.0"', '"3.5.0"', 1)
+        for raw in (bad.encode(), None):
+            with self.assertRaises(Exception):
+                transfer.import_doc(json.loads(bad), raw)
+
     def test_pagination_and_filters_as_of(self):
         for p in ("a", "b", "c"):
-            self.rel(p, "1.0.0")
-            self.adv3("A" + p, p, "2.0.0", 0)
+            self.rel(p, "3.2.0")
+            self.adv3("ADV-" + p, p, "4.1.0", 0)
         self.rel("h", "1.0", eco="heron")
-        self.post("/advisories", {"advisory_id": "Ah", "ecosystem": "heron", "package": "h",
+        self.post("/advisories", {"advisory_id": "ADV-h", "ecosystem": "heron", "package": "h",
                                   "ranges": [{"introduced": None, "fixed": "2.0"}],
                                   "severity": 10, "likelihood": 1, "day": 0}, "feedtok")
-        self.scan3("d1", 1, a="1.0.0", b="1.0.0", c="1.0.0")
+        self.scan3("d1", 1, a="3.2.0", b="3.2.0", c="3.2.0")
         self.post("/deployments/d1/scans", {"day": 1, "packages": [
-            {"package": p, "ecosystem": "wren", "version": "1.0.0"} for p in "abc"] + [
+            {"package": p, "ecosystem": "wren", "version": "3.2.0"} for p in "abc"] + [
             {"package": "h", "ecosystem": "heron", "version": "1.0"}]}, "scantok")
         s, b = self.exps(as_of=1, limit=2)
-        self.assertEqual([e["advisory_id"] for e in b["exposures"]], ["Aa", "Ab"])
+        self.assertEqual([e["advisory_id"] for e in b["exposures"]], ["ADV-a", "ADV-b"])
         self.assertTrue(b["has_more"])
-        s, b = self.exps(as_of=1, limit=5, after="d1/Ab")
-        self.assertEqual([e["advisory_id"] for e in b["exposures"]], ["Ac", "Ah"])
+        s, b = self.exps(as_of=1, limit=5, after="d1/ADV-b")
+        self.assertEqual([e["advisory_id"] for e in b["exposures"]], ["ADV-c", "ADV-h"])
         s, b = self.exps(as_of=1, ecosystem="heron")
-        self.assertEqual([e["advisory_id"] for e in b["exposures"]], ["Ah"])
+        self.assertEqual([e["advisory_id"] for e in b["exposures"]], ["ADV-h"])
         s, b = self.exps(as_of=0)
         self.assertEqual(b["exposures"], [])
 
@@ -222,7 +242,7 @@ class Past(Http):
 class Upgrade(Base):
     def test_stage2_document_floor_and_replays(self):
         self.svc.call("POST", "/releases", None)  # warm path, ignored
-        self.post("/releases", {"ecosystem": "wren", "package": "p", "version": "1.0.0", "day": 5},
+        self.post("/releases", {"ecosystem": "wren", "package": "p", "version": "3.2.0", "day": 5},
                   "feedtok")
         s, doc = self.svc.call("GET", "/_test/export")
         # a stage-2 style document: same payload without the stage-3 sections
@@ -238,7 +258,7 @@ class Upgrade(Base):
         self.assertEqual(self.get("/summary?as_of=4", "opstok")[0], 422)
         self.assertEqual(self.get("/summary?as_of=5", "opstok")[0], 200)
         self.assertEqual(self.get("/summary?as_of=6", "opstok")[0], 422)
-        s, b = self.post("/releases", {"ecosystem": "wren", "package": "q", "version": "1.0.0",
+        s, b = self.post("/releases", {"ecosystem": "wren", "package": "q", "version": "3.2.0",
                                        "day": 7}, "feedtok")
         self.assertEqual((s, b["release"]["requires"]), (201, []))
         self.assertEqual(self.get("/summary?as_of=7", "opstok")[1]["day"], 7)

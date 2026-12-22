@@ -25,9 +25,11 @@ Cost is counted in operations, never by the clock: past BUDGET operations the
 plan so far is the answer (it is always valid). The count depends only on the
 state, so the same state always gives the same answer.
 """
-from .fixtarget import MISS, closers, fix_target, refresh
+from heapq import heapify, heappop
 
-BUDGET = 150000      # operations: requirement checks, set search, and (with requirements) candidates
+from .fixtarget import MISS, closing_versions, fix_target, refresh
+
+BUDGET = 100000      # operations: requirement checks, set search, and (with requirements) candidates
 HOLDS_COST = 12      # operations charged for one check of rule 3 against requirements
 NODE_COST = 12       # operations charged for one node of the set search
 
@@ -77,7 +79,7 @@ class _Plan:
                 self.groups_text[(pkey, vk)] = text
             self.chosen.append((dep_id, pkey[0], pkey[1], text))
 
-    def holds(self, dep, extra):
+    def meets(self, dep, extra):
         """Whether the upgrades of the deployment, the plan's together with
         `extra`, leave every requirement on or of a moved package holding.
         The plan's own upgrades already do, so only pairs that involve a
@@ -117,8 +119,8 @@ class _Plan:
                         return False
         return True
 
-    def holds1(self, dep, pkey, vk, text):
-        """`holds` for the one upgrade `pkey` -> `vk`, remembered while the
+    def meets1(self, dep, pkey, vk, text):
+        """`meets` for the one upgrade `pkey` -> `vk`, remembered while the
         deployment's upgrades in the plan stay the same."""
         key = (dep.id, pkey, vk)
         gen = self.gen.get(dep.id, 0)
@@ -126,12 +128,12 @@ class _Plan:
         if got is not None and got[0] == gen:
             return got[1]
         self.ops += HOLDS_COST
-        ok = self.holds(dep, {pkey: (vk, text)})
+        ok = self.meets(dep, {pkey: (vk, text)})
         self.memo[key] = (gen, ok)
         return ok
 
     def allowed(self, dep, extra):
-        return self.used + self.cost(extra) <= self.slots and self.holds(dep, extra)
+        return self.used + self.cost(extra) <= self.slots and self.meets(dep, extra)
 
     def full(self):
         return self.used >= self.slots
@@ -150,6 +152,7 @@ class ReferenceStrategy:
         refresh(state)
         cands = []
         add = cands.append
+        shared = False         # some candidate is not plain: slots can be shared
         is_frozen = state.is_frozen
         for dep_id in state.dep_sorted:
             advs = state.dep_exps.get(dep_id)
@@ -174,17 +177,36 @@ class ReferenceStrategy:
                 if day > e.fix_by:
                     w *= 5
                 add((-w, dep_id, adv_id, e, target))
-        cands.sort()          # (dep id, adv id) is unique: never compares further
+                if adv.pkey[0] != "plain":
+                    shared = True
+        # (deployment id, advisory id) is unique, so the tuples never compare further.
+        # With plain packages only, the walk stops once the slots are taken: take the
+        # candidates from a heap, which is much less than sorting them all.
+        if shared:
+            cands.sort()
+            ordered = cands
+        else:
+            heapify(cands)
+            ordered = _heap_order(cands)
         plan = _Plan(state, slots)
         reqs = state.any_reqs
         blocked = []
         moved = plan.moved
         gen = plan.gen
-        for _, dep_id, adv_id, e, target in cands:
+        groups = plan.groups
+        for _, dep_id, adv_id, e, target in ordered:
             pkey = e.adv.pkey
             mv = moved.get(dep_id)
             if mv is not None and pkey in mv:
                 continue
+            if plan.used >= slots:
+                # slots are taken: only a non-plain package some upgrade of the
+                # plan already moves can still be upgraded (to a version of that
+                # group); with no such package nothing can ever be added
+                if not groups:
+                    return plan.chosen
+                if pkey[0] == "plain" or pkey not in groups:
+                    continue
             if reqs:
                 plan.ops += 1
                 if plan.ops > BUDGET:
@@ -246,23 +268,23 @@ class ReferenceStrategy:
                 if vk > vt and not adv.covers(vk):
                     plan.ops += 1
                     text = plan.groups_text[(pkey, vk)]
-                    if plan.holds1(dep, pkey, vk, text):
+                    if plan.meets1(dep, pkey, vk, text):
                         plan.add(dep.id, {pkey: (vk, text)})
                         return True
             return False
         vk, text = target
         if plan.used + (1 if pkey[0] == "plain" or vk not in plan.groups.get(pkey, ()) else 0) <= plan.slots \
-                and plan.holds1(dep, pkey, vk, text):
+                and plan.meets1(dep, pkey, vk, text):
             plan.add(dep.id, {pkey: (vk, text)})
             return True
         first = True
-        for vk, text in closers(plan.state, e.adv, e.vt):
+        for vk, text in closing_versions(plan.state, e.adv, e.vt, e.version):
             if first:        # the oldest, tried above
                 first = False
                 continue
             plan.ops += 1
             extra = {pkey: (vk, text)}
-            if plan.used + plan.cost(extra) <= plan.slots and plan.holds1(dep, pkey, vk, text):
+            if plan.used + plan.cost(extra) <= plan.slots and plan.meets1(dep, pkey, vk, text):
                 plan.add(dep.id, extra)
                 return True
         return False
@@ -289,7 +311,7 @@ class ReferenceStrategy:
             full = plan.used >= plan.slots
             if full and pkey[0] == "plain":
                 continue
-            targets = [(vk, text) for vk, text in closers(state, e.adv, e.vt)
+            targets = [(vk, text) for vk, text in closing_versions(state, e.adv, e.vt, e.version)
                        if not full or vk in plan.groups.get(pkey, ())]
             if not targets:
                 continue
@@ -341,7 +363,7 @@ class ReferenceStrategy:
         if plan.used + c > plan.slots:
             plan.slotcut = True
             return
-        problem = self._broken(plan, dep, chosen)
+        problem = self._unmet(plan, dep, chosen)
         if problem is None:
             sols.append((c, dict(chosen)))
             return
@@ -353,19 +375,19 @@ class ReferenceStrategy:
         options = []
         if dkey in running and dkey not in chosen and dkey not in moved:
             vt = running[dkey][1]
-            for vk, text in _newer(state, dkey, vt):
+            for vk, text in _later_releases(state, dkey, vt):
                 if lo <= vk < hi:
                     options.append((dkey, vk, text))
         if holder in running and holder not in chosen and holder not in moved:
             vt = running[holder][1]
-            for vk, text in _newer(state, holder, vt):
+            for vk, text in _later_releases(state, holder, vt):
                 options.append((holder, vk, text))
         for pkg, vk, text in options:
             chosen[pkg] = (vk, text)
             self._dfs(plan, dep, chosen, limit, running, moved, seen, sols)
             del chosen[pkg]
 
-    def _broken(self, plan, dep, chosen):
+    def _unmet(self, plan, dep, chosen):
         """The first requirement left broken once `chosen` joins the plan's
         upgrades of the deployment: (holder, required package, lo, hi), or
         None. A requirement counts when its holder or its required package
@@ -394,7 +416,7 @@ class ReferenceStrategy:
         return None
 
 
-def _newer(state, pkey, vt):
+def _later_releases(state, pkey, vt):
     """Released, not yanked versions of `pkey` newer than `vt`, oldest first,
     as (order key, text)."""
     rel = state.releases.get(pkey)
@@ -410,5 +432,6 @@ def _newer(state, pkey, vt):
     return out
 
 
-def _rank(c):
-    return (c[0], c[1], c[2])
+def _heap_order(heap):
+    while heap:
+        yield heappop(heap)

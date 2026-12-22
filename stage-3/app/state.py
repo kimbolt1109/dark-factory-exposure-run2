@@ -28,6 +28,7 @@ class State:
         self.advs_by_pkg = {}    # package key -> [Adv]
         self.runners = {}        # package key -> {deployment_id: (text, key)}
         self.exposures = {}      # (deployment_id, advisory_id) -> Exp
+        self.closed = {}         # deployment_id -> JSON of each exposure it closed [advisory id, opened, closed], in order
         self.lives = {}          # deployment_id -> every Exp it ever had (open or closed)
         self.floor = 0           # earliest day as_of may name (an imported document's last day)
         self._graph = {}         # id(pkgs) -> (pkgs, (holders, via))
@@ -114,6 +115,7 @@ class State:
     def _close(self, dep_id, adv_id, day):
         e = self.exposures.pop((dep_id, adv_id))
         e.closed_day = day
+        self.closed.setdefault(dep_id, []).append('["%s",%d,%d]' % (adv_id, e.opened_day, day))
         self._exp_frag.pop(dep_id, None)
         self._past_frag.pop(dep_id, None)
         for lst in (self.dep_exps[dep_id],
@@ -334,7 +336,7 @@ class State:
             "overdue": day > e.fix_by,
         }
 
-    def rows_at(self, day):
+    def fleet_at(self, day):
         """{deployment_id: ([Exp by advisory id], packages, via)} of the
         exposures open at the end of `day` (made once per day and state)."""
         cached = self._at
@@ -388,7 +390,7 @@ class State:
         return [self.exp_view(e) for e in out[:limit]], more
 
     def _list_at(self, dep_ids, after, limit, ecosystem, day):
-        rows = self.rows_at(day)
+        rows = self.fleet_at(day)
         out = []
         start = 0
         if after is not None:
@@ -441,7 +443,7 @@ class State:
 
     def _summary_at(self, d):
         n = overdue = exploited = risk = 0
-        for dep_id, ent in self.rows_at(d).items():
+        for dep_id, ent in self.fleet_at(d).items():
             dep = self.deps[dep_id]
             crit = dep.meta_hist[bisect_right(dep.meta_hist, d, key=_day_of) - 1][1]
             sub = 0
