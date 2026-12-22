@@ -2,7 +2,7 @@
 
 A strategy has `name` and `plan(state, day, slots)` returning
 [(deployment_id, ecosystem, package, version_text)]. The reference strategy is
-the fallback of every other strategy (and is selected by PLANNER_STRATEGY=reference); other strategies live in their own modules and
+the fallback of every other strategy (and is selected by PLANNER_STRATEGY=reference); the default is set in config.py; other strategies live in their own modules and
 are registered here. Nothing in a strategy may depend on the clock or on
 unseeded randomness.
 """

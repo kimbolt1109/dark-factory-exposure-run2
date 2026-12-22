@@ -468,6 +468,16 @@ class KnownKept(unittest.TestCase):
         self.assertGreater(held, 20)
 
 
+class DefaultPlanner(unittest.TestCase):
+    def test_net_is_the_default_and_the_reference_the_fallback(self):
+        from app import config
+        from app.planner import get_strategy
+        self.assertEqual(config.DEFAULT_STRATEGY, "net")
+        self.assertIs(get_strategy(config.DEFAULT_STRATEGY), NET)
+        self.assertIs(get_strategy("reference"), REFERENCE)
+        self.assertIs(get_strategy("unknown"), REFERENCE)
+
+
 class Random(unittest.TestCase):
     def test_plans_with_acceptances_follow_rules_1_to_4(self):
         """Random worlds where some exposures are accepted on the plan's day: the plans keep

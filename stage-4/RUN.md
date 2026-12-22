@@ -30,13 +30,13 @@ to shut down. To also keep it across `docker rm`, mount a volume: `-v exposure-d
 | `app/journal.py` | checksummed append-only journal, group commit, torn-tail recovery |
 | `app/transfer.py`, `app/import_stage1.py` | `/_test/export` and `/_test/import` documents: the stage-4 document is the request log (`base` + `log`, replayed on import, so what was known on each day can still be read); readers of the stage-3, stage-2 and stage-1 documents (the `as_of`, scan and `known` floors are the highest day the old document records) |
 | `app/dashboard.py` | the dashboard page (inline HTML, CSS and JavaScript, no external host) |
-| `app/planner/` | planner strategies behind one interface; `reference.py` is the default, the stage-3 starting policy with the stage-4 rule that exposures accepted on the plan's day are left off (stage-2 policy with rule 3 on requirements, and the set step for exposures no single upgrade closes), and the fallback; `net.py` (best net gain first, selectable) also leaves accepted exposures off; its work is bounded by a count of operations, past which the plan so far is the answer |
+| `app/planner/` | planner strategies behind one interface; `reference.py` is the stage-3 starting policy with the stage-4 rule that exposures accepted on the plan's day are left off (stage-2 policy with rule 3 on requirements, and the set step for exposures no single upgrade closes), and the fallback of every strategy (`PLANNER_STRATEGY=reference` selects it); `net.py` (best net gain first, the default) also leaves accepted exposures off; its work is bounded by a count of operations, past which the plan so far is the answer |
 | `app/server.py`, `app/__main__.py` | HTTP/1.1 server and start-up |
 
 ## Planner configuration
 
-`app/config.py` holds `DEFAULT_STRATEGY = "reference"`. The environment variable `PLANNER_STRATEGY`
-selects another registered strategy; `PLANNER_STRATEGY=net` gives the stage-3 net strategy (accepted exposures left off); the reference is also its fallback
+`app/config.py` holds `DEFAULT_STRATEGY = "net"`. The environment variable `PLANNER_STRATEGY`
+selects another registered strategy; `PLANNER_STRATEGY=reference` gives the reference (the stage-3 starting policy, accepted exposures left off), which is also the fallback of `net`
 (an unknown name uses the reference). `net` (module `app/planner/net.py`) takes the single upgrade with the best net gain that rule 3 and the slots allow,
 again and again, then lets the reference go on from that plan (its walks and set step), so rules 1-4 hold as for the reference; past an
 operation count, or with more than 40,000 open exposures, the whole plan is the reference's. Plans never depend on the clock.
