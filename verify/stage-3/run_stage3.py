@@ -124,6 +124,8 @@ def main():
         cn = 'pr3-%s-%s' % (rev8, label)
         docker('rm', '-f', cn)
         envs = []
+        if os.environ.get('PROBE_CANDIDATE') == '1':
+            envs += ['-e', 'PROBE_CANDIDATE=1']
         for k, v in (env or {}).items():
             envs += ['-e', '%s=%s' % (k, v)]
         cmd = ['run', '--rm', '--name', cn, '--network', 'container:' + target, '-v', probes + ':/v:ro', '-v', out + ':/out',
@@ -212,6 +214,8 @@ def main():
             docker('rm', '-f', cn)
             args = B + ['--out', '/out', '--phase', 'killpre'] + (['--strip-plain'] if 'stage-1' in script else [])
             envs = []
+            if os.environ.get('PROBE_CANDIDATE') == '1':
+                envs += ['-e', 'PROBE_CANDIDATE=1']
             for k, v in (env or {}).items():
                 envs += ['-e', '%s=%s' % (k, v)]
             docker(*(['run', '-d', '--name', cn, '--network', 'container:' + name, '-v', probes + ':/v:ro', '-v', out + ':/out'] + envs + [PYIMG, 'python', '-I', script, *args]))

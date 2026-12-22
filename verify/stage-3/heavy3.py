@@ -227,10 +227,11 @@ def main():
                     FAIL.append('release echo of requires differs at volume')
                 m.release(eco, p, V(eco, v), 0, rq)
         advs = []
-        for j in range(600):
+        NADV = int(os.environ.get('HEAVY3_NADV', '600'))
+        for j in range(NADV):
             eco, pkg = hot[j % 30] if adversarial else pkgs[j % 100]
             advs.append(('ADV%03d' % j, eco, pkg, ranges_for(eco, j), (j * 37) % 101, (j * 91) % 1001))
-        for aid, eco, pkg, rg, sev, lik in advs[:595]:
+        for aid, eco, pkg, rg, sev, lik in advs[:NADV - 5]:
             r = adv2(aid, eco, pkg, rg, sev=sev, lik=lik, day=1)
             note('advisory(no exposure)', r)
             if r.s != 201:
@@ -247,14 +248,14 @@ def main():
                 raise SystemExit
             m.scan(d['deployment_id'], ents, 2)
         capture(2)
-        for aid, eco, pkg, rg, sev, lik in advs[595:]:
+        for aid, eco, pkg, rg, sev, lik in advs[NADV - 5:]:
             r = adv2(aid, eco, pkg, rg, sev=sev, lik=lik, day=3)
             note('advisory publication (opens exposures on many deployments)', r)
             if r.s != 201:
                 FAIL.append('advisory %s -> %r' % (aid, r))
                 raise SystemExit
             m.advisory(aid, eco, pkg, rg, sev, lik, 3)
-        for aid in ('ADV000', 'ADV597'):
+        for aid in ('ADV000', 'ADV%03d' % (NADV - 3)):
             r = lib.expl(aid, 3)
             note('exploited (many open exposures)', r)
             m.exploit(aid, 3)

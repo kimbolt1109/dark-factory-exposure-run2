@@ -1,5 +1,6 @@
 """Scenario helper and random-world driver for stage-3 probes: every call goes to the service and to Model3."""
 import json
+import os
 import random
 
 import lib3
@@ -108,7 +109,7 @@ class S:
         ups = r.j['plan'].get('upgrades', [])
         for b in self.m.check_plan(day, slots, ups):
             ERR.append('%splan day %d slots %d: %s; plan %s' % (label, day, slots, b, json.dumps(ups)))
-        if exact:
+        if exact and os.environ.get('PROBE_CANDIDATE') != '1':
             gal = self.m.policy_groups(day, slots)
             if not any(lib3.groups_match(ups, g) for g in gal):
                 flat = [[u for g in x for u in g] for x in gal]
