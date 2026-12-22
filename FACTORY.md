@@ -391,14 +391,14 @@ What this does and does not show:
 
 - It shows that the four seats, their handoffs and the acceptance rule work on a specification
   the mandates never mention.
-- It is a small one. Its stage 1 has 311 words; this track's has 2,259. Nothing was blocked, so the test
-  says nothing about how the seats fix a wrong revision there.
+- It is a small one. Its stage 1 has 311 words; this track's has 2,259.
+  Nothing was blocked, so the test says nothing about how the seats fix a wrong revision there.
 - The practice track was not new to us. An earlier version of the mandates was rehearsed on its
   first stage on 20 December, before the first run.
 - The seats asked for the model alias `sonnet`. It gave Claude Sonnet 5.6 in this test and
   Sonnet 5.5 in the submitted run.
-- It was the second try. The first, at 21:53, had a revision but no verdict when a restart outside the room stopped
-  Band at 22:52.
+- It was the second try. The first, at 21:53, had a revision but no verdict when a restart
+  outside the room stopped Band at 22:52.
 
 The messages, the seats' files, the code and the commit list are in `examples/practice-track/`.
 None of it is part of the submitted run: its room, tokens and cost are not in `room.json` or
