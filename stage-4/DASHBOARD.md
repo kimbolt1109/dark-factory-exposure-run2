@@ -1,4 +1,4 @@
-# Dashboard design note (stage 3, unchanged from stage 2)
+# Dashboard design note (stage 4, unchanged from stage 2)
 
 `GET /dashboard` serves one self-contained HTML page: inline CSS and JavaScript, no external host, no web fonts, no images.
 The page reads the service itself with `fetch` (`GET /summary`, `GET /exposures?limit=50[&ecosystem=...]`), sending the token
@@ -37,3 +37,9 @@ An exposure row shows, left to right on desktop: the id `deployment/advisory`, t
 | after refresh | tiles and rows read again; token and filter unchanged; before the first open the refresh button does nothing |
 
 Success after failure hides the error. A reply that arrives after a newer request was made is ignored.
+
+## Stage 4
+
+The page, its ids, texts and states are unchanged. An exposure that is accepted (`accepted_until` set) is still listed and keeps its badge
+(`open`, `overdue` or `exploited`): the page reads `overdue` and `exploited` as the service reports them, and the service never reports an
+accepted exposure as overdue. The tiles show what `GET /summary` answers, where an accepted exposure counts as open but not as overdue and weighs nothing.

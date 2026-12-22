@@ -4,7 +4,7 @@ from bisect import bisect_left, bisect_right
 
 class Dep:
     __slots__ = ("id", "team", "crit", "windows", "pkgs", "last_scan_day",
-                 "meta_hist", "scans", "scan_keys", "scan_days", "ever", "base", "via")
+                 "meta_hist", "scans", "scan_keys", "scan_days", "ever", "base")
 
     def __init__(self, dep_id, team, crit, windows):
         self.id = dep_id
@@ -26,7 +26,6 @@ class Dep:
         self.scan_days = []
         self.ever = set()         # every package key the deployment ever ran
         self.base = None          # what an imported document made it: see State.seal_base
-        self.via = None
 
     def rebase(self):
         """Make the present the whole history (a deployment built from an
@@ -143,15 +142,3 @@ def ranges_cover(ranges, key):
         if lo <= key < hi:
             return True
     return False
-
-
-def weight(exp, day):
-    """Weight of an open exposure on `day` (stage-1 spec section 11)."""
-    adv = exp.adv
-    w = exp.dep.crit * adv.severity
-    ed = adv.exploited_day
-    if ed is not None and ed <= day:
-        w *= 10
-    if day > exp.fix_by:
-        w *= 5
-    return w
