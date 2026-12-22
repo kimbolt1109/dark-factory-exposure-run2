@@ -6,9 +6,13 @@ Team: kimbolt1109 (solo). Track: Exposure, Dark Factory Hackathon (Starfield Lab
 
 [![The whole run: every tool call and message of the four seats on one timeline](docs/room.png)](https://kimbolt1109.github.io/dark-factory-exposure-run2/)
 
-Four Claude Code seats in one Band room built all four stages. A human sent four messages,
-one per stage. **[Read the room](https://kimbolt1109.github.io/dark-factory-exposure-run2/)**: pick any point of the run and read what was
-said there.
+This service tells a company which of its deployments run software with a known vulnerability,
+and picks the upgrades to make each day. Four Claude Code seats in one Band room built all four
+stages in 19 h 04 min, for $90.47 of model time at list price. The only input from the human side
+was four messages, one per stage.
+
+**[Read the room](https://kimbolt1109.github.io/dark-factory-exposure-run2/)**: pick any point of the run and read what was said there.
+**[Slides](docs/deck.pdf)**
 
 | Stage | Accepted revision | Verdicts | Mean score, metrics' 8 quarters | Mean score, 8 other quarters on GitHub |
 |---|---|---|---|---|
@@ -17,27 +21,27 @@ said there.
 | 3 | `4b9769a` | 1 BLOCK and 4 PASS | 22.5 | 17.4 |
 | 4 | `a6afc2e` | 1 BLOCK and 5 PASS | 19.8 | 17.4 |
 
-The score is the event's own `quarter_score` against our own build of the starting policy
+A quarter is 90 simulated days. The score is the event's own `quarter_score` against our own build of the starting policy
 (0 = no better, 100 = no loss). `harness run --all --mode isolated` on a fresh clone claims
 all four stages, on our machine and [on a clean GitHub machine](https://github.com/kimbolt1109/dark-factory-exposure-run2/actions/workflows/harness.yml). The last column was
 [played there too](https://github.com/kimbolt1109/dark-factory-exposure-run2/actions/workflows/quarters.yml), after the run, on seeds the factory never saw.
-Delivery took 19 h 04 min from the first seat message to the last.
+Delivery time runs from the first seat message to the last.
 
 **Known fault.** When two ecosystems share a package name, stages 3 and 4 can answer
-`POST /plans` with 500, and that quarter scores 0. It hit none of the quarters in the table and 6 of
-48 other plays, which we ran on GitHub to compare our two runs. FACTORY.md,
+`POST /plans` with 500, and that quarter scores 0. It hit none of the quarters in the table. In 48
+other plays on GitHub it broke five, and a sixth broke because one answer took over 1 s. FACTORY.md,
 section 11, has the cause.
 
 This is the factory's second full run, in a new room and a new repository. The first is
 public at https://github.com/kimbolt1109/dark-factory-exposure. FACTORY.md says what changed
-between them, and discloses one file of the first run that a seat could read.
+between them, and discloses two files of the first run that lead printed at the start.
 
 ## If you are judging
 
 | Criterion | Where to look |
 |---|---|
 | Factory, generic | `mandates/`: four files, about 460 words each, that never mention this track. FACTORY.md section 9 says what is untested |
-| Factory, effective | the table above; `ledger/` has one row per requirement, with the sentence it comes from, `verify/stage-N/verdicts/` one file per checked revision |
+| Factory, effective | the table above; `ledger/` has one row per requirement, with the sentence it comes from, `verify/stage-N/verdicts/` one file per verdict |
 | Factory, reusable | FACTORY.md section 2 is the recipe; `dispatch/` holds the four messages as sent |
 | Exposure score | `measure/results/`: every quarter played, starting policy against candidate, with audits and response times |
 | Teamwork, collaboration | FACTORY.md section 4: four BLOCKs that changed the work, and what seats caught in each other's messages |
@@ -83,6 +87,7 @@ Stage 2 lets a team freeze a deployment. The supplied tests never send a malform
 | `ledger/`, `verify/`, `measure/`, `status.md` | what the seats wrote while they worked |
 | `docs/` | the room viewer. The human side made it after the run from `room.json`: `python docs/extract.py room.json . docs/run.json` |
 | `evidence/` | the text of the first run's log that lead printed |
+| `docs/deck.pdf` | the slides |
 | `tools/` | three wrappers for Linux tools, the daemon launcher, the seats' Claude settings, and a check that no seat saw a later stage early |
 | `.github/` | two checks on GitHub's machines, added by the human after the run: the event's harness on all four stages, and 8 new quarters per stage |
 

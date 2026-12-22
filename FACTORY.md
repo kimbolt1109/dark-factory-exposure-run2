@@ -8,7 +8,7 @@ measured run gets worse.
 
 This repository is the factory's second full run on the exposure track. The first run is
 kept unchanged at https://github.com/kimbolt1109/dark-factory-exposure. Section 2 lists
-what changed between the runs and why; every change is generic (no track vocabulary).
+what changed between the runs and why; the mandate changes are generic (no track vocabulary).
 This does not guarantee full compliance; section 11 lists what the band accepted.
 
 ## 1. Seats
@@ -17,7 +17,7 @@ This does not guarantee full compliance; section 11 lists what the band accepted
 |---|---|---|---|---|---|---|
 | lead | Claude Code | `claude-sonnet-5-5` | high | Auto permission mode; instructions file `mandates/lead.md` | ledger, rulings, assignments, acceptance, objective rounds, time keeping, stage reports | writes product code |
 | builder | Claude Code | `claude-sonnet-5-5` | high | Auto; `mandates/builder.md` | all product code; reference strategy kept as fallback | accepts its own work |
-| verifier | Claude Code | `claude-sonnet-5-5` | high | Auto; `mandates/verifier.md` | probe lists written from spec sentences before code, isolated and clean-clone runs, UI checks, PASS/BLOCK on an exact revision | edits product code |
+| verifier | Claude Code | `claude-sonnet-5-5` | high | Auto; `mandates/verifier.md` | probe lists written from spec sentences before it opens the code, isolated and clean-clone runs, UI checks, PASS/BLOCK on an exact revision | edits product code |
 | metrics | Claude Code | `claude-sonnet-5-5` | high | Auto; `mandates/metrics.md` | paired measurement against the starting policy, audits, latency | edits product code (one write turn in stage 3, from which nothing was committed to the product) |
 
 Every seat: working directory = this repository, "Use my Claude setup" with a separate,
@@ -39,7 +39,7 @@ clean Claude configuration folder (section 7), environment allowlist `PATH`,
    was launched detached from any agent session.
 4. The dispatches, verbatim, are in `dispatch/stage-1.txt` to `dispatch/stage-4.txt`.
    Each went to `@lead` only after lead had posted the previous stage's report and every
-   seat was idle. They were sent at 02:27, 03:51, 07:38 and 15:33 KST on 2026-12-22.
+   seat was idle. They were sent at 02:27, 03:50, 07:38 and 15:32 KST on 2026-12-22.
 5. Packaging: after the band stopped, `usage.json` came from `harness usage`, and
    `room.json` was downloaded unchanged from Band Desktop (room menu > Transcript >
    Download > Full transcript; room `bc013e0f-5134-4d0e-b6b3-fe13f85a1d9d`, 7,009 messages).
@@ -49,18 +49,22 @@ clean Claude configuration folder (section 7), environment allowlist `PATH`,
 - New room, new result repository, empty seat history: before the run, the first run's
   repository moved out of the workspace root (`C:\bw`) and the seats' session transcripts
   out of their configuration folder, so no seat started with them. Auto memory stays off.
-- **One file did carry over, by the human's mistake.** The first run's operations log
-  (`RUNBOOK.md`) was still in the workspace root, `C:\bw`. At 02:27:37, seven seconds after
-  the stage-1 message, lead listed the workspace and printed the whole log, 67 lines. The log
-  holds the first run's commit hashes, Docker repairs, packaging steps, one BLOCK cause, how
+- **Two files of the first run did carry over, by the human's mistake.** The first run's
+  operations log (`RUNBOOK.md`) and its stage-1 message (`dispatch-s1.txt`) were still in the
+  workspace root, `C:\bw`. At 02:27:37, nine seconds after this run's stage-1 message, one
+  command of lead printed the whole log, 67 lines, and that message, which differs from this
+  run's only in the check mode and the objective line. The log holds the first run's commit hashes, Docker repairs, packaging steps, one BLOCK cause, how
   much its stage-1 planner had gained (50% to 64% less loss) and one slow stage-3 import. It
-  holds no planner design, no code and no text from a specification. The exact text is in
-  `evidence/runbook-as-read-by-lead.md`, and `room.json` holds the call and its output.
-  No other seat opened it, and no later message, command or commit of any seat refers to it
+  holds no planner design, no code and no text from a specification; one line says that stage 4
+  has an "import floor sentence", without the rule. The exact text is in
+  `evidence/runbook-as-read-by-lead.md`; `room.json` holds the call and the first 2,000
+  characters of its output, where the export cuts every tool output.
+  No other seat opened the log, and no later message, command or commit of any seat refers to it
   (we searched all four transcripts). We cannot prove that it had no influence. The human
   moved the log and the unsent dispatches out of `C:\bw` at 13:12.
 - The first commit, `e4dbe73` (author `factory-setup`), holds the MIT licence, line-ending
-  rules and the four mandates. Nothing else was in the repository when stage 1 was sent.
+  rules and the four mandates. Nothing else was in the repository when stage 1 was sent, except
+  an empty, untracked `stage-2/` folder left from the first run.
 
 ### What changed from the first run, and why
 
@@ -78,8 +82,9 @@ Each change answers a limit the first run's FACTORY.md recorded.
 ### Stand it up for a different problem
 
 Nothing below names this track. Only the dispatch changes from one problem to the next.
-The wrappers in `tools/` assume this host layout: the result repository at `C:\bw\result`,
+The files in `tools/` assume this host layout: the result repository at `C:\bw\result`,
 the wrappers in `C:\bw\tools`, the kickoff checkout at `C:\bw\starfield-buildathon-2026`,
+the seats' Claude configuration folder at `C:\bw\home\claude`,
 WSL `Ubuntu-24.04` with Docker integration, and the event harness installed in
 `/root/venv` inside it. Keep that layout, or change the paths in the wrappers and in the
 dispatch.
@@ -100,8 +105,9 @@ dispatch.
 6. For stage 1, copy `dispatch/stage-1.txt`. For later stages, copy `dispatch/stage-3.txt`,
    which adds the copy-forward line (start from the accepted previous folder and leave
    earlier folders alone) and the write-turn rule. In either case change only the
-   problem lines: the spec path, the stage check command, the folder layout, the judging
-   environment and the objective rule. Send it to `@lead`. Send the next stage only after
+   lines that name the stage or the problem: the stage number, the track, the spec path, the
+   stage and repository check commands, the folder layout, the judging environment and the
+   objective rule. Send it to `@lead`. Send the next stage only after
    lead has posted the stage report.
 7. After the last stage, download the room (`room.json`), produce `usage.json`, and write
    this file from the ledger, the verdicts and `status.md`.
@@ -110,9 +116,12 @@ dispatch.
 
 Each stage runs in this order:
 1. lead writes the ledger: one row per requirement, each with the specification sentence it
-   comes from and a ruling where that sentence is open.
+   comes from, often shortened, and a ruling where that sentence is open. Six rows come from
+   a mandate instead.
 2. builder builds while verifier writes its probe list, both from the spec and the
-   rulings, before any code exists. Later findings add regression probes to the list.
+   rulings. Verifier does not open the stage folder until its list is committed. In stages 2
+   to 4 the list was committed before builder's first commit of the stage; in stage 1, eight
+   minutes after it.
 3. verifier runs a VERDICT on an exact revision.
 4. lead ACCEPTs.
 5. Objective rounds run in timed boxes: one 45-minute round for stages 1-2, up to two
@@ -125,15 +134,16 @@ service folders the seats commit `ledger/`, `verify/`, `measure/` and `status.md
 
 ## 4. How the factory catches and recovers from bad work
 
-**The verifier's gate.** Verdicts are in `verify/stage-N/verdicts/`, one file per revision,
-each with the specification sentence, a reproduction, and expected against observed.
+**The verifier's gate.** Verdicts are in `verify/stage-N/verdicts/`, one file each. A
+BLOCK gives the rule it rests on, a reproduction, and expected against observed; a PASS lists
+what was checked.
 
 | Stage | Blocked revision | What was wrong | Fixed in |
 |---|---|---|---|
 | 1 | `761cfe0`, 02:57 | the export answered in 0.47 to 0.60 s with 180,000 open exposures; the verifier's bar is 0.5 s, half the specification's limit | `0a2f35b`, PASS 03:04 |
 | 2 | `c37b61b`, 05:27 | (1) the export took 0.55 s on data the accepted stage 1 answered in 0.19 s; (2) `POST /freezes` answered a malformed `deployment_id` with 404 instead of 422 | `c8926d2`, PASS 06:44 |
 | 3 | `8b02576`, 11:01 | (1) one unit test had the name and data of a supplied sample test; (2) the planner was about three times slower than stage 2 on stage-2 data, 0.84 s at worst | `d6b5310`, PASS 12:25 |
-| 4 | `c8281c3`, 17:32 | the first read of what was known on a past day took 0.64 to 1.68 s with 178,000 open exposures; the limit is 1 s | `7e3a946`, PASS 18:36 |
+| 4 | `c8281c3`, 17:32 | the first read of what was known on a past day took 0.64 to 1.68 s with 178,000 open exposures; the limit is 1 s. Plans with 1,000 slots were over the 0.5 s bar too; the PASS carries those as a disclosure (section 11) | `7e3a946`, PASS 18:36 |
 
 The supplied checks passed on every one of those blocked revisions.
 
@@ -146,23 +156,25 @@ The supplied checks passed on every one of those blocked revisions.
 - 12:26: after the first stage-3 PASS, builder reported a gap in its own work: a crafted
   import document could make a later export invalid. Lead ordered the fix first; `60da1c6`
   passed before the next measurement started.
-- 13:47: metrics was about to judge a strategy on the eight quarters it had tuned it on.
-  Lead: "the 8 seeds you tune on are not fresh", and required eight new ones.
-- 13:57: metrics' best strategy was better on seven of eight quarters and slightly worse on
-  one. It asked lead to waive the every-quarter rule. Lead: "no waiver. The adoption rule
+- 13:47: lead's own order of 13:34 had metrics judge a strategy on the eight quarters it was
+  tuned on. Lead corrected it: "the 8 seeds you tune on are not fresh", and required eight new
+  ones.
+- 13:57: on the eight tuning quarters metrics' best strategy was better on seven and slightly
+  worse on one, so the new ones were never played. Metrics held it back and offered to commit it
+  if lead waived the every-quarter rule. Lead: "no waiver. The adoption rule
   [...] is the mandate I work under". The strategy stays in the repository as an unadopted
   proposal, `measure/candidates/group_phase.patch`.
 - 17:16: verifier sent builder the slow stage-4 reads as a finding, before its verdict.
   Builder reproduced them in two minutes and posted the fix at 17:23. The BLOCK followed at
-  17:32, when the rest of the checks had finished, so the fix cost no extra waiting. The same
-  reads then took at most 0.28 s.
+  17:32, when the rest of the checks had finished, so the fix cost no extra waiting. The first
+  read of a past day then took at most 0.28 s, and 50 reads at once at most 0.40 s.
 - 20:46: the last stage-4 revision, `a6afc2e`, was a clean-up an hour before the finish time.
   Verifier compared the syntax trees of all 45 functions of the split module, found none
   changed, and timed the old and the new image side by side before it passed the revision.
 
 **The objective gate.** A candidate needs a verifier PASS on its exact revision, clean audits
-on every play, the same result for the same seed, and a better score than the current
-strategy on the same fresh quarters. A rolled-back candidate is reverted in a new commit, and
+on every play, the same result for the same seed, and a loss no higher than the current
+strategy's on every one of the same quarters. A rolled-back candidate is reverted in a new commit, and
 builder and lead both check that the accepted folder is identical afterwards.
 
 | Stage | Round | Candidate | Measured | Outcome |
@@ -178,17 +190,19 @@ builder and lead both check that the accepted folder is identical afterwards.
 **Stop the line.** Five BLOCKs on one stage stop the run. No stage had more than one.
 
 **Recovery.** Every accepted stage keeps the starting policy selectable
-(`PLANNER_STRATEGY=reference`), and `status.md` names the revision to fall back to.
+(`PLANNER_STRATEGY=reference`), and `status.md` lists every accepted revision, so an earlier
+one can be restored. The planner fault in section 11 sits in code that the starting policy
+shares, so in stages 3 and 4 that switch does not avoid it.
 
 ## 5. Design choices and what they cost
 
 | Choice | Why | What it cost |
 |---|---|---|
 | A verifier that never edits code | builder cannot pass its own work | $33.31, 37% of the run |
-| Probes written from the specification before code exists | the supplied checks passed on every blocked revision, so they cannot be the gate | the first verdict came 30 min (stage 1), 1 h 37 min (stage 2), 3 h 23 min (stage 3) and 1 h 59 min (stage 4) after the stage message |
+| Probes written from the specification before the verifier opens the code | the supplied checks passed on every blocked revision, so they cannot be the gate | the first verdict came 30 min (stage 1), 1 h 37 min (stage 2), 3 h 23 min (stage 3) and 1 h 59 min (stage 4) after the stage message |
 | A bar at half the time limit | the judges' machine may be slower than ours | all four first BLOCKs were partly or wholly about time |
 | A seat that only measures | improvement runs beside checking, and the seat with the idea does not decide on it | $14.43, 16% of the run |
-| Operation counts instead of a clock | the same quarter gives the same plan on a busy machine | the largest quarters stop at the bound: up to 0.07% more loss than without it on the starting policy (verdict `8b02576`) |
+| Operation counts instead of a clock | no plan depends on the clock or on how busy the machine is | the largest quarters stop at the bound: up to 0.23% more loss than without it on the starting policy (verdict `d6b5310`). Past 40,000 open exposures or 80,000 operations, stages 3 and 4 answer with the starting policy |
 | A change ships only if no measured quarter gets worse | a good average can hide a regression | the group strategy stayed out twice. In stage 4 its mean score was 25.2, against 19.8 for the planner that shipped |
 | One timing run at a time | timings on a shared machine are otherwise worthless | seats wait for each other; most of stage 2 and 3 was the verifier's queue |
 | Sonnet 5.5 for all four seats, effort high | one model, one price row, no routing | $90.47 at list price for the whole run |
@@ -225,6 +239,11 @@ others per stage on GitHub's machines, with a script that is not the band's
 starting policy, with mean scores of 48.0, 51.3, 17.4 and 17.4 for stages 1 to 4, and none met
 the fault in section 11. We had played the same 32 quarters once before, during stage 4, on
 other GitHub machines: every score came out identical.
+
+**Against our first run.** On GitHub's machines we also played both runs' final planners on the same
+quarters, 7 or 8 per stage. This run is ahead in stage 1 (50.2 against 48.5) and stage 3 (20.5
+against 1.2), the first run in stage 2 (53.7 against 47.9) and stage 4 (22.9 against 18.2).
+Quarters where a play broke are left out of these means.
 
 ## 7. What each seat loaded
 
@@ -291,19 +310,25 @@ this file, and added `dispatch/`, `tools/`, `evidence/`, `docs/` and `.github/` 
 GitHub's machines). These are the commits by `kimbolt1109` on top of the band's history; no
 file in a stage folder, `mandates/`, `ledger/`, `verify/` or `measure/` was touched.
 
-**No seat saw a later stage early.** `python tools/later_spec_check.py room.json KIT`, with KIT
-a checkout of the event's repository, compares every event in the room with the
-specification, checks and simulator of each stage that had not been sent yet. It finds none.
+**No seat opened a later stage's specification, checks or simulator early.**
+`python tools/later_spec_check.py room.json KIT`, with KIT a checkout of the event's repository,
+compares every event in the room with that material for each stage that had not been sent yet.
+It finds none. The room cuts tool outputs at 2,000 characters (356 of 2,532), so we ran the same
+comparison on the uncut outputs in the seats' own session logs, which are not published: also none.
+Two hints did reach lead: the log line about stage 4 (section 2), and at 02:27:51 the first 40
+lines of the event kit's `vocabulary.json`, a list of identifier names from all four stages.
 On our first run's room the same check finds the one slip we know of there, two lines of a
 later specification in a search result.
 
 **What went wrong:**
 
-- The first run's log was readable from the workspace (above).
-- The accepted stage 3 has a planner fault that no seat met: `POST /plans` can answer 500
+- The first run's log and stage-1 message were readable from the workspace (section 2).
+- The accepted stage 3 has a planner fault that no seat identified: `POST /plans` can answer 500
   when two ecosystems share a package name (section 11). The human found it at 16:50, during
   stage 4, by replaying quarters on GitHub's machines, and did not tell the seats, because a
-  debugging hint is steering. Stage 4 as accepted still has it.
+  debugging hint is steering. Stage 4 as accepted still has it. The band had the evidence once: at 20:10 one of metrics'
+  own plays of the stage-4 planner stopped on this 500. That batch had also crashed for another
+  reason, metrics restarted it, and nobody followed the 500 up.
 - Another project on the same machine used most of the processor from about 04:37 to 11:00.
   Lead ruled that a miss seen only under that load is a disclosure and a miss on a quiet
   machine is a BLOCK, so stages 2 and 3 took longer to verify.
@@ -311,15 +336,19 @@ later specification in a search result.
   `c8926d2`, `80e3225`, `886ba6e`, `8b02576`, `d6b5310`, `60da1c6` and `4b9769a`.
 - Lead sent a few stray messages (02:31, single letters around 04:37, "test" at 12:32) and
   corrected some clock times it had written without reading the clock.
-- At 12:32 two checks ran at once for about a minute, against the one-check rule.
+- Two checks ran at once, against the one-check rule: from 06:49 to 07:06, when the START messages
+  of verifier and metrics crossed and metrics' run was allowed to finish, and at 12:32 for about a
+  minute.
 - The last confirmation of stage 3 took 87 minutes (14:02 to 15:29) against a planned 18,
   because its timing repeats ran on the loaded machine. The stage-4 message waited for it.
 
 ## 9. Genericity
 
 The mandates contain no track vocabulary; the changes for this run (section 2) are about
-time limits, measurement and adoption, not about exposure. We did not run them on another
-track before the deadline, so genericity is untested beyond that. On a problem with no
+time limits, measurement and adoption, not about exposure. After the run we started
+the same four mandates on the event's practice track, with only the stage message changed. That
+test stopped before its first verdict, so it proves nothing: reuse on another problem is still
+untested. On a problem with no
 quantitative objective, the metrics seat measures "any quantitative objective the
 specification defines" (`mandates/metrics.md`), so it is left with timing responses at the
 stated data limits and running any supplied audit.
@@ -330,7 +359,7 @@ stated data limits and running any supplied audit.
   `tools/start-clean-daemon.ps1` and the seats' Claude settings
   `tools/seat-claude-settings.json`. All were written before the first run; none is
   service code. `tools/later_spec_check.py` was written after stage 4 was sent.
-- Ideas credited: a requirements ledger with a verifier that writes probes before seeing
+- Ideas credited: a requirements ledger with a verifier that writes probes before opening the
   code, and a stop after five BLOCKs; rendered UI review; the participant guide's own
   scoring recipe for the measurement seat.
 
@@ -341,10 +370,10 @@ stated data limits and running any supplied audit.
   first. When two ecosystems share a name, the version keys have different shapes, Python can
   raise an error, and `POST /plans` answers 500, which scores that quarter 0. It depends on the
   order Python walks a set, so the same quarter can pass on one run and fail on the next.
-  In our comparison of the two runs on GitHub's machines, the accepted stage 3 broke in 2 of 24
-  plays, on 2 of 16 quarters, and stage 4 (`92fa269`, whose code the final revision only
-  moves) in 4 of 24 plays, on 2 of 8 quarters. No quarter the band played met it, and none of
-  the 32 in section 6.
+  In 48 extra plays on GitHub's machines (our comparison of the two runs) it broke five: one of 24
+  in stage 3, and four of 24 in stage 4 (`92fa269`, whose code the final revision only moves), on
+  2 of 8 quarters. A sixth play, in stage 3, broke because one answer took longer than 1 s.
+  One play of the band's own met the fault (section 8); none of the 32 in section 6 did.
 - **Stage 4 at the largest stated data.** Importing the service's own export took 1.2 to 3.4 s on
   the verifier's best repeats (limit 10 s) and up to 12.8 s while other work filled the machine.
   A plan with 1,000 slots took 0.46 to 0.87 s at best (limit 1 s) and up to 3.4 s under that load.
@@ -354,4 +383,4 @@ stated data limits and running any supplied audit.
 - Rulings where the specification is open (`ledger/`) could differ from a hidden check: body
   forms of `POST /tokens`, 404 for unknown routes, a case-insensitive `Bearer`, unknown query
   parameters ignored, and which refusals are stored for retries.
-- We tested the mandates on this track only.
+- We have finished runs with these mandates on this track only (section 9).
