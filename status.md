@@ -58,3 +58,5 @@ Clock times are local (KST) on the build machine, Tue 22 Dec 2026.
 - 17:18 verifier FINDING 1 on c8281c3 (known reads at the data maximum, S4-3: first touch of a distinct known day 0.4-0.57 s at 178k exposures); builder reproduced it and fixes (fix cycle 1 started, builder message 17:25). No verdict yet on c8281c3.
 
 - 17:23 builder REVISION 2 7e3a946964e7d6f75bdff9cc091df078651a4c33 (fix for FINDING 1); 17:24 verification requested. (Builder message stamps 17:25 and 17:23 are not consistent with `date`; times here are from `date`.)
+
+- 17:32 verifier VERDICT BLOCK c8281c367f4f71fb7324d8337dce7df6175729bf (BLOCK 1 on stage 4; row S4-3 only: known/as_of first-read summary at 178k, 50 in-flight reads, plan with log, import; all other probes pass; verdict file verify/stage-4/verdicts/c8281c36...-BLOCK.md, commit 1697c8f). Fix revision 7e3a946964e7d6f75bdff9cc091df078651a4c33 already submitted at 17:23 and its verification requested; verifier acts on it next.
