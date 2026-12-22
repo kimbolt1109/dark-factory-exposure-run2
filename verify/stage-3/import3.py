@@ -129,8 +129,21 @@ def main_phase(d):
     # payload text with a duplicated key (last one wins in the parse), digest over that text
     dup = ptext[:-1] + ',"history":[]}'
     var['duplicate-key-self-consistent'] = '{"format":"%s","digest":"%s","payload":%s}' % (doc['format'], hashlib.sha256(dup.encode()).hexdigest(), dup)
+    # crafted documents with a CORRECT digest whose advisory id is outside the id grammar (the id is rewritten everywhere it occurs)
+    BAD_IDS = {'quote': 'A"x', 'backslash': 'A\\x', 'newline': 'A\nx', 'tab': 'A\tx', 'ctrl01': 'A\u0001x', 'del': 'A\u007fx', 'nonascii': 'A\u00e9x', 'astral': 'A\U0001F600',
+               'empty': '', 'space': 'a b', 'too-long': 'A' * 65, 'brace': 'A}x', 'comma': 'A,x', 'bracket': 'A]x', 'slash': 'A/x', 'ar-digit': '\u0661\u0662'}
+    n_ref = ptext.count('"A1"')
+    if n_ref < 2:
+        bad('driver: advisory id A1 occurs %d times in the payload text' % n_ref)
+    def crafted(adv_id):
+        cut = ptext.replace('"A1"', json.dumps(adv_id))
+        return '{"format":"%s","digest":"%s","payload":%s}' % (doc['format'], hashlib.sha256(cut.encode('utf-8')).hexdigest(), cut)
+    for k, v in BAD_IDS.items():
+        var['crafted-id-' + k] = crafted(v)
+    var['crafted-id-good-renamed'] = crafted('Z.9:_-x')
+    var['crafted-id-64-chars'] = crafted('B' * 64)
     must_422 = {'tampered-payload', 'tampered-digest', 'truncated', 'doubled', 'garbage-after', 'payload-as-string', 'extra-key', 'missing-digest',
-                'digest-number', 'payload-null', 'empty-object', 'array', 'not-json', 'empty', 'other-format'}
+                'digest-number', 'payload-null', 'empty-object', 'array', 'not-json', 'empty', 'other-format'} | {'crafted-id-' + k for k in BAD_IDS}
     must_ok = {'exact', 'reformatted-indent', 'trailing-newline', 'leading-space'}
     report = {}
     for name, text in var.items():  # reformatted-sorted-spaced reorders payload keys: the digest is over the payload text, so 422 is right (same as the BLOCK revision)
@@ -160,6 +173,11 @@ def main_phase(d):
                         bad('S3-22 import of %s: present state differs from the exported state' % name)
             # whatever was accepted must export to a document that imports again to the same state
             ex2 = call('GET', '/_test/export')
+            if ex2.s == 200:
+                try:
+                    json.loads(ex2.text)
+                except ValueError:
+                    bad('S3-22 import of %s: the export of the imported state is not valid JSON' % name)
             if ex2.s != 200:
                 bad('S3-22 export after import of %s: %r' % (name, ex2))
             else:
