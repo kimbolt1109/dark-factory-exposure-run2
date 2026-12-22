@@ -1,0 +1,6 @@
+tests
+**/__pycache__
+*.pyc
+RUN.md
+renders
+DASHBOARD.md
