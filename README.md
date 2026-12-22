@@ -11,7 +11,7 @@ and picks the upgrades to make each day. Four Claude Code seats in one Band room
 stages in 19 h 04 min, for $90.47 of model time at list price. The only input from the human side
 was four messages, one per stage.
 
-**[Read the room](https://kimbolt1109.github.io/dark-factory-exposure-run2/)**: pick any point of the run and read what was said there.
+**[Read the room](https://kimbolt1109.github.io/dark-factory-exposure-run2/)**: pick any point of the run and read what was said there. **[Watch the video](https://youtu.be/Nzk798wAOAE)** (3:36).
 **[Slides](docs/deck.pdf)**
 
 | Stage | Accepted revision | Verdicts | Mean score, metrics' 8 quarters | Mean score, 8 other quarters on GitHub |
