@@ -35,11 +35,13 @@ to shut down. To also keep it across `docker rm`, mount a volume: `-v exposure-d
 
 ## Planner configuration
 
-`app/config.py` holds `DEFAULT_STRATEGY = "net"`. The environment variable `PLANNER_STRATEGY`
-selects another registered strategy; `PLANNER_STRATEGY=reference` gives the stage-3 starting policy, which is also the fallback of `net`
+`app/config.py` holds `DEFAULT_STRATEGY = "setrank"`. The environment variable `PLANNER_STRATEGY`
+selects another registered strategy; `PLANNER_STRATEGY=reference` gives the stage-3 starting policy, which is also the fallback of `net` and `setrank` (`PLANNER_STRATEGY=net` gives the round-1 strategy)
 (an unknown name uses the reference). `net` (module `app/planner/net.py`) takes the single upgrade with the best net gain that rule 3 and the slots allow,
 again and again, then lets the reference go on from that plan (its walks and set step), so rules 1-4 hold as for the reference; past an
-operation count, or with more than 40,000 open exposures, the whole plan is the reference's. Plans never depend on the clock.
+operation count, or with more than 40,000 open exposures, the whole plan is the reference's. `setrank` (module `app/planner/setrank.py`) is `net` with
+one more phase: when requirements keep single upgrades out, it adds, best net gain per slot first, the sets of upgrades of a deployment (a library and its
+clients) that rule 3 allows, within its own operation count (past it the reference goes on from the plan so far). Plans never depend on the clock.
 
 ## Local checks
 

@@ -65,6 +65,10 @@ class _Package:
 class NetStrategy:
     name = "net"
 
+    def __init__(self, name="net", sets=None):
+        self.name = name
+        self.sets = sets       # optional set phase (see setrank.py), run before the reference goes on
+
     def plan(self, state, day, slots):
         if slots <= 0:
             return []
@@ -161,6 +165,7 @@ class NetStrategy:
                 stuck.append(i)
         # pairs whose options were all refused when looked at: what the plan has
         # taken since may allow one now
+        left = []
         while stuck:
             ops += len(stuck)
             if ops > BUDGET:
@@ -182,6 +187,12 @@ class NetStrategy:
                         break
                 else:
                     rest.append(i)
-            stuck = rest if added else []
+            if added:
+                stuck = rest
+            else:
+                left = rest
+                stuck = []
+        if self.sets is not None and left:
+            self.sets(state, day, plan, recs, left, base, pkgs)
         plan.ops = 0
         return _REFERENCE.plan(state, day, slots, seed=plan)
