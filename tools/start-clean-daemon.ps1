@@ -1,4 +1,4 @@
-# Route C: run the Band daemon with clean, factory-only tool homes (FINAL_PLAN.md "Kill switches", IDEAS 2.4).
+# Runs the Band daemon with clean, factory-only tool homes, so that no seat loads the user's own instructions.
 # Nothing global changes: the variables below exist only in this PowerShell process and the daemon it starts.
 #   powershell -ExecutionPolicy Bypass -File C:\bw\tools\start-clean-daemon.ps1
 # Every seat is Claude Code. One-time login (you, not the agent), in a new PowerShell window:

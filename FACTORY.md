@@ -26,8 +26,66 @@ clean Claude configuration folder (section 7), environment allowlist `PATH`,
 
 ## 2. Standing it up
 
-1. Windows 11 with WSL2 (Ubuntu 24.04), Docker Desktop 4.69.0 (engine 29.4.0), Python,
-   Git and Band Desktop. All four seats are Windows-native Claude Code sessions.
+### Stand it up for a different problem
+
+This recipe does not name the track. Only the dispatch changes from one problem to the next.
+The files in `tools/` assume this host layout: the result repository at `C:\bw\result`,
+the wrappers in `C:\bw\tools`, the kickoff checkout at `C:\bw\starfield-buildathon-2026`,
+the seats' Claude configuration folder at `C:\bw\home\claude`,
+WSL `Ubuntu-24.04` with Docker integration, and the event harness installed in
+`/root/venv` inside it. Keep that layout, or change the paths in the wrappers and in the
+dispatch.
+
+1. Install Band Desktop, Claude Code, Git, Python 3.12 or newer, Docker Desktop, and WSL2 with Ubuntu 24.04. In Docker Desktop, turn on WSL integration for that Ubuntu.
+2. Clone this repository outside the workspace, here to `C:\factory`. Keep every note and file of earlier runs out of `C:\bw`: in this run lead read two that we had left there.
+3. Lay out the workspace (PowerShell). We wrote steps 3 and 4 down after the run. Step 3 was then tried once, in an empty folder; step 4 has not been run on a new machine.
+   ```powershell
+   git clone https://github.com/band-ai/starfield-buildathon-2026 C:\bw\starfield-buildathon-2026
+   mkdir C:\bw\checks, C:\bw\tools, C:\bw\home\claude, C:\bw\result\mandates
+   copy C:\factory\tools\* C:\bw\tools
+   copy C:\factory\tools\seat-claude-settings.json C:\bw\home\claude\settings.json
+   copy C:\factory\mandates\*.md C:\bw\result\mandates
+   copy C:\factory\LICENSE, C:\factory\.gitattributes C:\bw\result
+   cd C:\bw\result
+   git init -b main
+   git config user.name "factory seat"
+   git config user.email seat@factory.local
+   git add -A
+   git commit -m "Factory setup"
+   ```
+   The Git name is only a fallback for a seat that commits without its own.
+4. Install the harness in Ubuntu, as root:
+   ```sh
+   apt-get update && apt-get install -y python3-venv git
+   git config --global --add safe.directory '*'
+   python3 -m venv /root/venv
+   /root/venv/bin/pip install -r /mnt/c/bw/starfield-buildathon-2026/harness/requirements.txt
+   /root/venv/bin/python -m playwright install --with-deps chromium
+   ```
+   `C:\bw\tools\harness.cmd --help` should now answer.
+5. In a window of its own, run `wsl -d Ubuntu-24.04 -u root -e sleep infinity` and leave it open for the whole run. In our first run Ubuntu stopped several times and took the verifier's tests with it.
+6. Log in once with `CLAUDE_CONFIG_DIR` set to `C:\bw\home\claude`.
+7. Start the Band daemon from `tools/start-clean-daemon.ps1`, or the same environment
+   variables in any shell: `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`.
+   Start it detached, not as a child of an agent session.
+8. In Band Desktop, create four seats named `lead`, `builder`, `verifier` and `metrics`.
+   Each one is Claude Code, `claude-sonnet-5-5`, effort high, Auto permission mode, with
+   instructions file `mandates/<seat>.md`, working directory = your result repository,
+   and environment allowlist `PATH`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`.
+9. Create one room and add the four seats. The stage messages are the only thing you send to it.
+10. For stage 1, copy `dispatch/stage-1.txt`. For later stages, copy `dispatch/stage-3.txt`,
+   which adds the copy-forward line (start from the accepted previous folder and leave
+   earlier folders alone) and the write-turn rule. `dispatch/stage-4.txt` has three more lines worth keeping on any problem: metrics prepares candidates while the stage is being built, verifier runs functional probes before timing repeats and posts each finding at once, and the stage has a fixed finish time. In stage 4 the first verdict came after 1 h 59 min, against 3 h 23 min in stage 3, when another project was also slowing the machine. In either case change only the
+   lines that name the stage or the problem: the stage number, the track, the spec path, the
+   stage and repository check commands, the folder layout, the judging environment and the
+   objective rule. Send it to `@lead`. Send the next stage only after
+   lead has posted the stage report.
+11. After the last stage, download the room (`room.json`), produce `usage.json`, and write
+   this file from the ledger, the verdicts and `status.md`.
+
+### How this run was set up
+
+1. One Windows 11 machine with 4 processor cores (Intel Core i5-9300H, 8 threads) and 16 GB of memory. It ran the four seats, the containers and the measurements, so the timings in this file come from it unless GitHub is named. WSL2 with Ubuntu 24.04, Docker Desktop 4.69.0 (engine 29.4.0), Band Desktop 0.6.3, Claude Code 2.1.353, Python and Git. All four seats are Windows-native Claude Code sessions.
 2. Three wrapper tools let the seats use Linux tooling. They are in `tools/` and were
    written before the first run:
    - `harness.cmd` runs the event harness in a WSL venv.
@@ -49,9 +107,7 @@ clean Claude configuration folder (section 7), environment allowlist `PATH`,
 - New room, new result repository, empty seat history: before the run, the first run's
   repository moved out of the workspace root (`C:\bw`) and the seats' session transcripts
   out of their configuration folder, so no seat started with them. Auto memory stays off.
-- **Two files of the first run did carry over, by the human's mistake.** The first run's
-  operations log (`RUNBOOK.md`) and its stage-1 message (`dispatch-s1.txt`) were still in the
-  workspace root, `C:\bw`. At 02:27:37, nine seconds after this run's stage-1 message, one
+- **Files of the first run were left in the workspace root, `C:\bw`, by the human's mistake, and lead printed two of them.** Still there were the first run's operations log (`RUNBOOK.md`), its four stage messages (`dispatch-s1.txt` to `dispatch-s4.txt`), two older messages, a `kit/` folder with draft mandates, tool scripts and document skeletons, and this run's own four messages (`dispatch2-s1.txt` to `dispatch2-s4.txt`), three of them not sent yet. Lead, metrics and verifier listed names there. The only ones opened in the room are the log and `dispatch-s1.txt`. At 02:27:37, nine seconds after this run's stage-1 message, one
   command of lead printed the whole log, 67 lines, and that message, which differs from this
   run's only in the check mode and the objective line. The log holds the first run's commit hashes, Docker repairs, packaging steps, one BLOCK cause, how
   much its stage-1 planner had gained (50% to 64% less loss) and one slow stage-3 import. It
@@ -61,7 +117,7 @@ clean Claude configuration folder (section 7), environment allowlist `PATH`,
   characters of its output, where the export cuts every tool output.
   No other seat opened the log, and no later message, command or commit of any seat refers to it
   (we searched all four transcripts). We cannot prove that it had no influence. The human
-  moved the log and the unsent dispatches out of `C:\bw` at 13:12.
+  moved all of these out of `C:\bw` at 13:12.
 - The first commit, `e4dbe73` (author `factory-setup`), holds the MIT licence, line-ending
   rules and the four mandates. Nothing else was in the repository when stage 1 was sent, except
   an empty, untracked `stage-2/` folder left from the first run.
@@ -79,45 +135,12 @@ Each change answers a limit the first run's FACTORY.md recorded.
 | Stages 1-2 were checked in the harness's default mode | every stage check in every dispatch names `--mode isolated` | `dispatch/` |
 | Objective boxes were 30 minutes | 45 minutes for stages 1-2 (one round each), 60-minute rounds for stage 3 (up to 2) and stage 4 (up to 5) | `dispatch/` |
 
-### Stand it up for a different problem
-
-Nothing below names this track. Only the dispatch changes from one problem to the next.
-The files in `tools/` assume this host layout: the result repository at `C:\bw\result`,
-the wrappers in `C:\bw\tools`, the kickoff checkout at `C:\bw\starfield-buildathon-2026`,
-the seats' Claude configuration folder at `C:\bw\home\claude`,
-WSL `Ubuntu-24.04` with Docker integration, and the event harness installed in
-`/root/venv` inside it. Keep that layout, or change the paths in the wrappers and in the
-dispatch.
-
-1. Install Band Desktop, Claude Code, Git and Docker. On Windows, put the Linux tools
-   behind wrappers like those in `tools/`.
-2. Make a clean Claude configuration folder for the seats. Put a `settings.json` like
-   `tools/seat-claude-settings.json` in it, then log in once with `CLAUDE_CONFIG_DIR`
-   pointing at that folder.
-3. Start the Band daemon from `tools/start-clean-daemon.ps1`, or the same environment
-   variables in any shell: `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`.
-   Start it detached, not as a child of an agent session.
-4. In Band Desktop, create four seats named `lead`, `builder`, `verifier` and `metrics`.
-   Each one is Claude Code, `claude-sonnet-5-5`, effort high, Auto permission mode, with
-   instructions file `mandates/<seat>.md`, working directory = your result repository,
-   and environment allowlist `PATH`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_DISABLE_AUTO_MEMORY`.
-5. Create one room, add the four seats, and send nothing else to it.
-6. For stage 1, copy `dispatch/stage-1.txt`. For later stages, copy `dispatch/stage-3.txt`,
-   which adds the copy-forward line (start from the accepted previous folder and leave
-   earlier folders alone) and the write-turn rule. In either case change only the
-   lines that name the stage or the problem: the stage number, the track, the spec path, the
-   stage and repository check commands, the folder layout, the judging environment and the
-   objective rule. Send it to `@lead`. Send the next stage only after
-   lead has posted the stage report.
-7. After the last stage, download the room (`room.json`), produce `usage.json`, and write
-   this file from the ledger, the verdicts and `status.md`.
-
 ## 3. How work flows
 
 Each stage runs in this order:
 1. lead writes the ledger: one row per requirement, each with the specification sentence it
    comes from, often shortened, and a ruling where that sentence is open. Six rows come from
-   a mandate instead.
+   a mandate instead. Lead then pastes the task, the stage's specification text and every ledger row into the room, to all three seats at once: 4 messages in stages 1 and 2, 2 in stages 3 and 4, 24,000 to 34,000 characters per stage.
 2. builder builds while verifier writes its probe list, both from the spec and the
    rulings. Verifier does not open the stage folder until its list is committed. In stages 2
    to 4 the list was committed before builder's first commit of the stage; in stage 1, eight
@@ -140,35 +163,39 @@ what was checked.
 
 | Stage | Blocked revision | What was wrong | Fixed in |
 |---|---|---|---|
-| 1 | `761cfe0`, 02:57 | the export answered in 0.47 to 0.60 s with 180,000 open exposures; the verifier's bar is 0.5 s, half the specification's limit | `0a2f35b`, PASS 03:04 |
-| 2 | `c37b61b`, 05:27 | (1) the export took 0.55 s on data the accepted stage 1 answered in 0.19 s; (2) `POST /freezes` answered a malformed `deployment_id` with 404 instead of 422 | `c8926d2`, PASS 06:44 |
-| 3 | `8b02576`, 11:01 | (1) one unit test had the name and data of a supplied sample test; (2) the planner was about three times slower than stage 2 on stage-2 data, 0.84 s at worst | `d6b5310`, PASS 12:25 |
-| 4 | `c8281c3`, 17:32 | the first read of what was known on a past day took 0.64 to 1.68 s with 178,000 open exposures; the limit is 1 s. Plans with 1,000 slots were over the 0.5 s bar too; the PASS carries those as a disclosure (section 11) | `7e3a946`, PASS 18:36 |
+| 1 | `761cfe0`, [02:57](https://kimbolt1109.github.io/dark-factory-exposure-run2/#32388c89-95df-4d76-a475-4efbd040eeae) | the export answered in 0.47 to 0.60 s with 180,000 open exposures; the verifier's bar is 0.5 s, half the specification's limit | `0a2f35b`, PASS 03:04 |
+| 2 | `c37b61b`, [05:27](https://kimbolt1109.github.io/dark-factory-exposure-run2/#b7919aae-c208-4757-8ac8-605f0c4c744c) | (1) the export took 0.55 s on data the accepted stage 1 answered in 0.19 s; (2) `POST /freezes` answered a malformed `deployment_id` with 404 instead of 422 | `c8926d2`, PASS 06:44 |
+| 3 | `8b02576`, [11:01](https://kimbolt1109.github.io/dark-factory-exposure-run2/#45afea4e-d3db-4d25-ba21-d1afaaf407ae) | (1) one unit test had the name and data of a supplied sample test; (2) the planner was about three times slower than stage 2 on stage-2 data, 0.84 s at worst | `d6b5310`, PASS 12:25 |
+| 4 | `c8281c3`, [17:32](https://kimbolt1109.github.io/dark-factory-exposure-run2/#ef4ad9e4-d590-4dfd-8043-0de36a2bce69) | the first read of what was known on a past day took 0.64 to 1.68 s with 178,000 open exposures; the limit is 1 s. Plans with 1,000 slots were over the 0.5 s bar too; the PASS carries those as a disclosure (section 11) | `7e3a946`, PASS 18:36 |
 
-The supplied checks passed on every one of those blocked revisions.
+The supplied checks passed on every one of those blocked revisions. The copied sample test was
+replaced in `d6b5310`; in the folders as submitted, no test function has the name of any of the 29
+supplied tests.
+
+The four ledgers hold 163 rows. Lead marked 75 of them N, covered by no supplied check: 31 of 60 in stage 1, 16 of 41 in stage 2, 13 of 27 in stage 3 and 15 of 35 in stage 4. Every row ends with the revision it passed on. The planner fault in section 11 is one the probes missed.
 
 **What the seats caught outside a verdict.**
 
-- 04:10: builder told lead that a ledger ruling had the ecosystems in the wrong order. Lead:
+- [04:10](https://kimbolt1109.github.io/dark-factory-exposure-run2/#af294e21-0a94-46b7-9950-1a23d2ce2b84): builder told lead that a ledger ruling had the ecosystems in the wrong order. Lead:
   "My ledger text was wrong." The ruling was corrected 16 seconds later.
-- 05:56: lead looked up the hash in builder's revision message, found no such commit, and
+- [05:56](https://kimbolt1109.github.io/dark-factory-exposure-run2/#fa27f7fa-d3b7-4529-a727-42807dfba3fe): lead looked up the hash in builder's revision message, found no such commit, and
   posted the real one 10 seconds later. The verdict then rested on a revision that exists.
-- 12:26: after the first stage-3 PASS, builder reported a gap in its own work: a crafted
+- [12:26](https://kimbolt1109.github.io/dark-factory-exposure-run2/#8caf9996-9607-47e3-9541-bb8d6bb62e2e): after the first stage-3 PASS, builder reported a gap in its own work: a crafted
   import document could make a later export invalid. Lead ordered the fix first; `60da1c6`
   passed before the next measurement started.
-- 13:47: lead's own order of 13:34 had metrics judge a strategy on the eight quarters it was
+- [13:47](https://kimbolt1109.github.io/dark-factory-exposure-run2/#417b1e4b-8c44-4057-8cd6-57663ac9a113): lead's own order of 13:34 had metrics judge a strategy on the eight quarters it was
   tuned on. Lead corrected it: "the 8 seeds you tune on are not fresh", and required eight new
   ones.
-- 13:57: on the eight tuning quarters metrics' best strategy was better on seven and slightly
+- [13:57](https://kimbolt1109.github.io/dark-factory-exposure-run2/#ecf714b9-8f0a-45eb-825a-b4a5bf4e2da8): on the eight tuning quarters metrics' best strategy was better on seven and slightly
   worse on one, so the new ones were never played. Metrics held it back and offered to commit it
-  if lead waived the every-quarter rule. Lead: "no waiver. The adoption rule
+  if lead waived the every-quarter rule. Lead: "[no waiver](https://kimbolt1109.github.io/dark-factory-exposure-run2/#3ac5a2c6-96d2-4dc5-baee-be9f73ae2cb7). The adoption rule
   [...] is the mandate I work under". The strategy stays in the repository as an unadopted
   proposal, `measure/candidates/group_phase.patch`.
-- 17:16: verifier sent builder the slow stage-4 reads as a finding, before its verdict.
+- [17:16](https://kimbolt1109.github.io/dark-factory-exposure-run2/#f9379661-6758-44c4-8b49-ce356b24697f): verifier sent builder the slow stage-4 reads as a finding, before its verdict.
   Builder reproduced them in two minutes and posted the fix at 17:23. The BLOCK followed at
   17:32, when the rest of the checks had finished, so the fix cost no extra waiting. The first
   read of a past day then took at most 0.28 s, and 50 reads at once at most 0.40 s.
-- 20:46: the last stage-4 revision, `a6afc2e`, was a clean-up an hour before the finish time.
+- [20:46](https://kimbolt1109.github.io/dark-factory-exposure-run2/#0585536c-a018-4324-b22d-5768a9383433): the last stage-4 revision, `a6afc2e`, was a clean-up an hour before the finish time.
   Verifier compared the syntax trees of all 45 functions of the split module, found none
   changed, and timed the old and the new image side by side before it passed the revision.
 
@@ -184,7 +211,7 @@ builder and lead both check that the accepted folder is identical afterwards.
 | 3 | 1 | the same idea with requirements (`4b9769a`) | better on 8 of 8; repeat runs identical | kept |
 | 3 | 2 | re-rank sets by gain per slot (`a60bf11`) | equal on 6, worse on 2 | rolled back in `351cbea` |
 | 3 | 2, metrics' write turn | open slots by the total gain of a group (scratch only) | better on 7, worse on 1 | not adopted, no commit in `stage-3/` |
-| 4 | 1 | the stage-3 idea, leaving accepted exposures off (`92fa269`) | better on 8 of 8; repeat runs identical | kept; the final `a6afc2e` only moves its code |
+| 4 | 1 | the stage-3 idea, leaving accepted exposures off (`92fa269`) | better on 8 of 8, played on `7e3a946` with this planner switched on, without Docker; two of the eight repeated on `92fa269` gave identical losses | kept; the final `a6afc2e` only moves its code |
 | 4 | 2 | metrics' stage-3 idea again: open slots by the total gain of a group (scratch only) | better on 7, worse on 1 | not adopted, though its mean score was 25.2 against 19.8 |
 
 **Stop the line.** Five BLOCKs on one stage stop the run. No stage had more than one.
@@ -209,7 +236,7 @@ shares, so in stages 3 and 4 that switch does not avoid it.
 
 ## 6. Measured time and spend (submitted run)
 
-First seat message 02:27:33, last 21:31:58 KST: 19 h 04 min.
+First entry of a seat in the room 02:27:30, last 21:32:09 KST: 19 h 04 min. Counting only the messages the seats sent, 02:31:04 to 21:31:44, it is 19 h 00 min.
 
 | Stage | Message sent | Last ACCEPT | Elapsed | Spend | Share |
 |---|---|---|---|---|---|
@@ -243,7 +270,7 @@ other GitHub machines: every score came out identical.
 **Against our first run.** On GitHub's machines we also played both runs' final planners on the same
 quarters, 7 or 8 per stage. This run is ahead in stage 1 (50.2 against 48.5) and stage 3 (20.5
 against 1.2), the first run in stage 2 (53.7 against 47.9) and stage 4 (22.9 against 18.2).
-Quarters where a play broke are left out of these means.
+Weighted as the event weighs the stages, that is 28.0 for this run and 25.1 for the first. The means leave out one quarter in stage 2, where both runs had an answer over 1 s, and one in stage 4, where the starting policy broke in all five tries; on that one this run broke in two of three plays and the first run finished. On another stage-4 quarter this run also broke in two of three plays, and the mean counts only the play that finished. With those two as 0, this run's stage-4 mean is 16.8 and its weighted figure 27.5.
 
 ## 7. What each seat loaded
 
@@ -273,14 +300,13 @@ daemon and an idle Ubuntu session.
   finding that lead had printed the log (section 2).
 - 13:22 to 13:30: ran a comparison of both runs' stage 1 on the same machine, at the lowest
   priority, while metrics was measuring. Metrics recorded one slow answer (0.546 s) in that
-  window and treated it as load noise. The human then stopped and later ran comparisons only
-  while no seat was measuring.
+  window and treated it as load noise. The human then stopped. Every later comparison in the human's log ran on GitHub's machines, from 16:33.
 - From 13:28: recorded the room's window for the video and wrote the presentation.
-- 13:25 to 14:03: edited the stage-4 message before sending it (`dispatch/stage-4.txt`). It
+- 13:25 to 14:14: edited the stage-4 message before sending it (`dispatch/stage-4.txt`). The last edit moved the finish time from 22:30 to 22:00, to leave time for packaging. The message
   allows up to five objective rounds instead of three, inside a fixed finish time; asks
   metrics to prepare candidates while the stage is built; asks for functional probes before
   timing repeats; and quotes the event's App criterion and gives builder a pass over the
-  interface and code. None of the lines names a design or changes a mandate.
+  interface and code. None of the lines names a design. Two of them add to how a seat works: metrics may model candidates before the first PASS, and verifier posts a confirmed finding before its verdict. The mandate files did not change during the run.
 - 14:15 to 14:45, during the verifier's last confirmation of stage 3: filmed the room's window,
   rendered drafts, generated narration and tried out the packaging, on the same machine. The
   machine was already at 71 to 100% load from other projects. The verifier's three timing
@@ -289,12 +315,12 @@ daemon and an idle Ubuntu session.
 - From 15:36, while stage 4 was built: more filming (scrolling the Band window, nothing typed),
   trial runs of the packaging, and at 16:08 a trial download of the room. Metrics lost 4 of 8
   model plays to time-outs between 15:41 and 15:50; that load may have contributed.
-- 16:15 to 16:23: rendered video scenes and filmed the dashboard from a copy of the first
-  stage-4 revision, while verifier ran functional probes and said it made no timing claims.
+- 15:51 to 16:14: generated narration, rendered a draft of three video scenes (15:58 to 16:07), started and stopped two full-quality renders (16:02 to 16:07) because builder was timing, and tried out the packaging (16:09 to 16:14). Builder's timing scripts of 16:01 and 16:02 ran beside this.
+- 16:15 to 16:23: rendered video scenes and the deck, and filmed the dashboard from a copy of the first stage-4 revision, while verifier ran functional probes and said it made no timing claims. This overlapped metrics' model plays, which measured loss, not time.
 - From 16:33: played quarters of both runs and the event's harness on GitHub's machines, from
   a private copy of the stage folders. This is how the human found the planner fault below.
   Nothing from it was sent to the seats.
-- 17:07 and 17:08: rendered the deck and one video still between two of verifier's timing runs.
+- 17:07 and 17:08: rendered the deck and two video stills between two of verifier's timing runs.
 - 17:24, 17:33 and 18:17: one video still, one draft of the deck and three short processor
   measurements, seconds each, while verifier checked `7e3a946`. From 17:46 the entrant also
   used another Claude Code session on this machine, for unrelated work.
@@ -313,7 +339,7 @@ file in a stage folder, `mandates/`, `ledger/`, `verify/` or `measure/` was touc
 **No seat opened a later stage's specification, checks or simulator early.**
 `python tools/later_spec_check.py room.json KIT`, with KIT a checkout of the event's repository,
 compares every event in the room with that material for each stage that had not been sent yet.
-It finds none. The room cuts tool outputs at 2,000 characters (356 of 2,532), so we ran the same
+It finds none. Directory listings did show the names of later files, such as `stage-4.md`, but no content. No folder changed after the next stage's message: the last commit to `stage-1/` was at 03:45, to `stage-2/` at 06:47 and to `stage-3/` at 13:35, and the next messages went out at 03:50, 07:38 and 15:32. Each folder here is identical to its accepted revision. The room cuts tool outputs at 2,000 characters (356 of 2,532), so we ran the same
 comparison on the uncut outputs in the seats' own session logs, which are not published: also none.
 Two hints did reach lead: the log line about stage 4 (section 2), and at 02:27:51 the first 40
 lines of the event kit's `vocabulary.json`, a list of identifier names from all four stages.
@@ -322,7 +348,7 @@ later specification in a search result.
 
 **What went wrong:**
 
-- The first run's log and stage-1 message were readable from the workspace (section 2).
+- Files of the first run were readable from the workspace, and lead printed two of them (section 2).
 - The accepted stage 3 has a planner fault that no seat identified: `POST /plans` can answer 500
   when two ecosystems share a package name (section 11). The human found it at 16:50, during
   stage 4, by replaying quarters on GitHub's machines, and did not tell the seats, because a
@@ -334,8 +360,9 @@ later specification in a search result.
   machine is a BLOCK, so stages 2 and 3 took longer to verify.
 - Seven builder commits carry the repository's default author name, `factory seat`:
   `c8926d2`, `80e3225`, `886ba6e`, `8b02576`, `d6b5310`, `60da1c6` and `4b9769a`.
-- Lead sent a few stray messages (02:31, single letters around 04:37, "test" at 12:32) and
-  corrected some clock times it had written without reading the clock.
+- One stray message reached the room: at 02:31:08 lead posted a made-up handle, and 23 seconds later told the seats to ignore it. Band refused seven other placeholder sends ("x", "test", "placeholder") by lead, builder and verifier, so no seat received them.
+- At 15:35:44 lead addressed one message to the human, although the stage message said not to: a note that stage 4 was open and handed over. It asks nothing, and nobody answered it. No other message of the run went from a seat to the human.
+- Lead corrected some clock times it had written without reading the clock.
 - Two checks ran at once, against the one-check rule: from 06:49 to 07:06, when the START messages
   of verifier and metrics crossed and metrics' run was allowed to finish, and at 12:32 for about a
   minute.
@@ -373,6 +400,7 @@ stated data limits and running any supplied audit.
   In 48 extra plays on GitHub's machines (our comparison of the two runs) it broke five: one of 24
   in stage 3, and four of 24 in stage 4 (`92fa269`, whose code the final revision only moves), on
   2 of 8 quarters. A sixth play, in stage 3, broke because one answer took longer than 1 s.
+  Before that, on the first stage-4 revision, the fault broke 6 of 22 plays on GitHub: four of 14 with this planner, all on one quarter, and two of 8 with the starting policy. One stage-2 play of the comparison also broke, on an answer over 1 s; the first run's service did the same on that quarter.
   One play of the band's own met the fault (section 8); none of the 32 in section 6 did.
 - **Stage 4 at the largest stated data.** Importing the service's own export took 1.2 to 3.4 s on
   the verifier's best repeats (limit 10 s) and up to 12.8 s while other work filled the machine.
