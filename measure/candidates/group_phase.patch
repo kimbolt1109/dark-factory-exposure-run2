@@ -1,0 +1,101 @@
+--- cand/stage-3/app/planner/net.py	2026-12-22 12:31:16.000000000 +0900
++++ g1/stage-3/app/planner/net.py	2026-12-22 13:47:05.916906400 +0900
+@@ -62,9 +62,62 @@
+             self.base.append(sum(base[a] for a in ids))
+ 
+ 
++def _group_phase(plan, recs, slots, ops, strict):
++    """Slots first: repeatedly open the slot (one plain upgrade, or one non-plain
++    package and version that deployments share) whose deployments gain most in
++    total, and let every deployment with a positive net gain at that version join
++    it, where rule 3 allows. A deployment joins only when its net there is at least
++    `strict` times its own best net. Values only fall as deployments are taken, so a stale value that is
++    still the largest is exact."""
++    units = {}
++    for i, r in enumerate(recs):
++        opts = r[2]
++        best = opts[0][0]
++        for net, v, text in opts:
++            ops += 1
++            if net <= 0 or net < strict * best:
++                continue
++            key = (r[1], v) if r[1][0] != "plain" else (r[1], v, r[0].id)
++            units.setdefault(key, []).append((i, net, text))
++    if ops > BUDGET:
++        raise _OverBudget()
++    heap = [(-sum(m[1] for m in ms), key) for key, ms in units.items()]
++    heapify(heap)
++    while heap and plan.used < slots:
++        _, key = heappop(heap)
++        pkey, v = key[0], key[1]
++        live = []
++        value = 0
++        for i, net, text in units[key]:
++            dep = recs[i][0]
++            mv = plan.moved.get(dep.id)
++            if mv is not None and pkey in mv:
++                continue
++            ops += 1
++            if plan.meets1(dep, pkey, v, text):
++                live.append((dep, text))
++                value += net
++        if ops > BUDGET:
++            raise _OverBudget()
++        if not live:
++            continue
++        if heap and value < -heap[0][0]:
++            heappush(heap, (-value, key))
++            continue
++        if plan.used + plan.cost({pkey: (v, live[0][1])}) > slots:
++            continue
++        for dep, text in live:
++            plan.add(dep.id, {pkey: (v, text)})
++    return ops
++
++
+ class NetStrategy:
+     name = "net"
+ 
++    def __init__(self, name="net", group=None):
++        self.name = name
++        self.group = group          # None: single upgrades only; False/True: slots first (strict)
++
+     def plan(self, state, day, slots):
+         if slots <= 0:
+             return []
+@@ -138,6 +191,8 @@
+                     opts.sort(reverse=True)         # best net, then the newer release
+                     recs.append([dep, pkey, opts, 0])
+         plan = _Plan(state, slots)
++        if self.group is not None:
++            ops = _group_phase(plan, recs, slots, ops, self.group)
+         heap = [(-r[2][0][0], r[0].id, r[1], i) for i, r in enumerate(recs)]
+         heapify(heap)
+         stuck = []
+@@ -148,6 +203,9 @@
+             ops += 1
+             if ops > BUDGET:
+                 raise _OverBudget()
++            mv = plan.moved.get(dep_id)
++            if mv is not None and pkey in mv:
++                continue                  # already upgraded by a slot taken first
+             net, vk, text = opts[r[3]]
+             extra = {pkey: (vk, text)}
+             if plan.used + plan.cost(extra) <= slots and plan.meets1(dep, pkey, vk, text):
+--- cand/stage-3/app/planner/__init__.py	2026-12-22 12:31:16.000000000 +0900
++++ g1/stage-3/app/planner/__init__.py	2026-12-22 13:47:05.917440400 +0900
+@@ -13,7 +13,13 @@
+ 
+ NET = NetStrategy()
+ 
+-_REGISTRY = {REFERENCE.name: REFERENCE, NET.name: NET}
++GROUP = NetStrategy("group", 0.0)
++GROUP_STRICT = NetStrategy("group_strict", 1.0)
++GROUP50 = NetStrategy("group50", 0.5)
++GROUP75 = NetStrategy("group75", 0.75)
++
++_REGISTRY = {REFERENCE.name: REFERENCE, NET.name: NET, GROUP.name: GROUP,
++             GROUP_STRICT.name: GROUP_STRICT, GROUP50.name: GROUP50, GROUP75.name: GROUP75}
+ 
+ 
+ def get_strategy(name):
