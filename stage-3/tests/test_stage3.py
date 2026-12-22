@@ -216,6 +216,47 @@ class Past(Http):
             with self.assertRaises(Exception):
                 transfer.import_doc(json.loads(bad), raw)
 
+    def test_import_refuses_ids_and_days_the_fragments_cannot_hold(self):
+        from app import transfer
+        self.rel("tidal", "3.2.0")
+        self.rel("tidal", "3.4.0")
+        self.adv3("ADV-1", "tidal", "3.4.0", 0)
+        self.scan3("d1", 0, tidal="3.2.0")
+        self.scan3("d1", 3, tidal="3.4.0")      # closes it: a past row too
+        text = transfer.export_text(self.svc.app.state)
+
+        def crafted(change):
+            doc = json.loads(text)
+            change(doc["payload"])
+            doc["digest"] = transfer._digest_of(transfer._text(doc["payload"]))
+            return doc
+
+        def rename(new):
+            def go(p):
+                p["advisories"][0]["advisory_id"] = new
+                for rows in p["exposures"].values():
+                    for r in rows:
+                        r[0] = new
+                for rows in p["past"].values():
+                    for r in rows:
+                        r[0] = new
+            return go
+
+        for bad in ('A"x', "A\\x", "A\nx", "A\u00e9", "", "A x", "a" * 65):
+            with self.assertRaises(Exception, msg=repr(bad)):
+                transfer.import_doc(crafted(rename(bad)), None)
+
+        def float_day(p):
+            for rows in p["past"].values():
+                for r in rows:
+                    r[2] = 3.5
+        with self.assertRaises(Exception):
+            transfer.import_doc(crafted(float_day), None)
+        # the same document with a good id imports and exports valid JSON
+        st = transfer.import_doc(crafted(rename("ADV-9")), None)
+        st._export = None
+        self.assertEqual(json.loads(transfer.export_text(st))["payload"]["advisories"][0]["advisory_id"], "ADV-9")
+
     def test_pagination_and_filters_as_of(self):
         for p in ("a", "b", "c"):
             self.rel(p, "3.2.0")

@@ -19,7 +19,7 @@ from . import import_stage1
 from .eco import parse as parse_eco
 from .model import Dep, Adv, Exp, fix_days
 from .state import State
-from .validation import Invalid, ranges as v_ranges
+from .validation import ID_RE, Invalid, ranges as v_ranges
 
 MARK = "exposure-stage3-state-v1"
 MARK2 = "exposure-stage2-state-v1"
@@ -322,6 +322,10 @@ def _import(doc, mark, keys, raw):
     for dep_id, lo, hi in p["freezes"]:
         st.freezes.setdefault(dep_id, []).append((lo, hi))
     for a in p["advisories"]:
+        # advisory ids go into the exposure fragments as plain text: they must
+        # be in the id grammar (letters, digits, _ . : -), as when they were made
+        if type(a["advisory_id"]) is not str or ID_RE.fullmatch(a["advisory_id"]) is None:
+            raise Invalid("not an exported document")
         pkey = (a["ecosystem"], a["package"])
         out, tup = v_ranges(a["ranges"], pkey[0])
         st._attach_advisory(Adv(a["advisory_id"], pkey, out, tup,
@@ -338,6 +342,8 @@ def _import(doc, mark, keys, raw):
         for row in rows:
             adv_id = row[0]
             opened = row[1]
+            if type(opened) is not int:
+                raise Invalid("not an exported document")
             adv = advs[adv_id]
             pkey = adv.pkey
             text, key = pk[pkey]
@@ -357,6 +363,8 @@ def _import(doc, mark, keys, raw):
             dep = st.deps[dep_id]
             lives = st.lives.setdefault(dep_id, [])
             for adv_id, opened, closed in rows:
+                if type(opened) is not int or type(closed) is not int:
+                    raise Invalid("not an exported document")
                 adv = st.advs[adv_id]
                 e = Exp(dep, adv, None, None, opened, opened + fix_days(adv.severity))
                 e.closed_day = closed
