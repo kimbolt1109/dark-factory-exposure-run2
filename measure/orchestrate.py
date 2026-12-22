@@ -98,7 +98,7 @@ def container_job(label, image, env, profile, seed, player) -> dict:
                       "-v", "/mnt/c/bw/starfield-buildathon-2026:/h:ro",
                       "-e", "EXPOSURE_TEST_DIR=/h/challenges/exposure/test",
                       "-e", "EXPOSURE_HARNESS_ROOT=/h", "-e", "PYTHONDONTWRITEBYTECODE=1",
-                      "-e", f"EXPOSURE_STAGE={STAGE}",
+                      "-e", f"EXPOSURE_STAGE={STAGE}", "-e", f"EXPOSURE_PLAYS={os.environ.get('EXPOSURE_PLAYS', '2')}",
                       RUNNER_IMAGE, "python", "-B", "/m/player_cli.py", url, profile, str(seed)],
                      3600)
         try:
@@ -138,12 +138,12 @@ def table(args, refs, runs, labels, out) -> str:
                     problems.append(f"{label} {profile} {seed}: {r.get('blocked', 'no result')}")
                     continue
                 f = r["first"]
-                ok = f["audit"] == "pass" and r["same_result"]
+                ok = f["audit"] == "pass" and r["same_result"] is not False
                 cells.append(f"{fmt(f['loss'])} | {play_score(f['loss'], ref)} | "
-                             f"{f['audit']}/{'same' if r['same_result'] else 'DIFFERENT'}")
+                             f"{f['audit']}/{'once' if r['same_result'] is None else 'same' if r['same_result'] else 'DIFFERENT'}")
                 if f["audit"] != "pass":
                     problems.append(f"{label} {profile} {seed}: audit {f['audit']} {f['broke']}")
-                if not r["same_result"]:
+                if r["same_result"] is False:
                     problems.append(f"{label} {profile} {seed}: two plays of one seed differ")
                 changes[label] = f["loss"]
             diff = None
