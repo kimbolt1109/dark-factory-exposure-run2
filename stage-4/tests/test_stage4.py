@@ -406,6 +406,68 @@ class FromStage3(Base4):
         self.assertEqual(self.svc.call("POST", "/_test/import", {"format": "x", "digest": "", "payload": {}})[0], 422)
 
 
+class KnownKept(unittest.TestCase):
+    """A `known` read that leaves late scans out shows the lives kept just before
+    the first of them; worked out again from the log it must show the same."""
+
+    @staticmethod
+    def build(seed, keep):
+        from app import state as state_mod
+        rnd = random.Random(seed)
+        old = state_mod.KEEP_LIMIT
+        state_mod.KEEP_LIMIT = keep
+        try:
+            st = state_mod.State.from_reset({
+                "teams": [{"team_id": "tm", "token": "tokena"}],
+                "deployments": [{"deployment_id": "dep%d" % i, "team_id": "tm",
+                                 "criticality": 1 + i, "windows": [0, 1, 2]} for i in range(3)],
+                "feed_token": "feeda", "scanner_token": "scana", "ops_token": "opsa"})
+            now = 0
+            adv_ids = []
+            for v in range(1, 7):
+                st.apply({"op": "release", "ecosystem": "plain", "package": "tidal",
+                          "version": "1.%d.0" % v, "day": 0, "requires": []})
+            for _ in range(60):
+                kind = rnd.random()
+                if kind < 0.4 or not adv_ids and kind < 0.5:
+                    now += rnd.randrange(0, 3)
+                    lo, hi = sorted(rnd.sample(range(1, 7), 2))
+                    adv_ids.append("ADV-%d" % len(adv_ids))
+                    st.apply({"op": "advisory", "advisory_id": adv_ids[-1], "ecosystem": "plain",
+                              "package": "tidal", "ranges": [{"introduced": "1.%d.0" % lo,
+                              "fixed": "1.%d.0" % hi}], "severity": rnd.randrange(0, 101),
+                              "likelihood": 5, "day": now})
+                elif kind < 0.5 and adv_ids:
+                    now += rnd.randrange(0, 3)
+                    lo, hi = sorted(rnd.sample(range(1, 7), 2))
+                    st.apply({"op": "amend", "advisory_id": rnd.choice(adv_ids), "day": now,
+                              "ranges": [{"introduced": "1.%d.0" % lo, "fixed": "1.%d.0" % hi}]})
+                else:
+                    day = now if rnd.random() < 0.5 else max(0, now - rnd.randrange(1, 7))
+                    st.apply({"op": "scan", "deployment_id": "dep%d" % rnd.randrange(3), "day": day,
+                              "packages": [["plain", "tidal", "1.%d.0" % rnd.randrange(1, 7)]]})
+            return st, now
+        finally:
+            state_mod.KEEP_LIMIT = old
+
+    def test_kept_lives_equal_derived_ones(self):
+        reads = held = 0
+        for seed in range(40):
+            kept, top = self.build(seed, 1000000)
+            derived, _ = self.build(seed, 0)
+            held += sum(1 for v in kept.before.values() if v)
+            self.assertFalse(any(derived.before.values()))
+            ids = kept.dep_sorted
+            for as_of in range(0, top + 1):
+                for known in range(max(as_of, 0), top + 1):
+                    self.assertEqual(kept.summary(as_of, known), derived.summary(as_of, known))
+                    self.assertEqual(kept.list_exposures(ids, None, 1000, None, as_of, known),
+                                     derived.list_exposures(ids, None, 1000, None, as_of, known))
+                    reads += 1
+        self.assertGreater(reads, 500)
+        self.assertGreater(held, 20)
+
+
 class Random(unittest.TestCase):
     def test_plans_with_acceptances_follow_rules_1_to_4(self):
         """Random worlds where some exposures are accepted on the plan's day: the plans keep

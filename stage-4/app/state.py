@@ -23,6 +23,7 @@ from .model import Dep, Adv, Exp, Releases, fix_days, ranges_cover
 from .validation import ranges as v_ranges, requirements as v_requirements
 
 _BIG = 1 << 60
+KEEP_LIMIT = 1000000     # exposures kept for `known` reads (see State._keep)
 
 
 class _Track:
@@ -90,8 +91,12 @@ class State:
         self.scan_floor = 0      # no scan below this day (an imported document's last day)
         self.known_floor = 0     # earliest day known may name (the same)
         self._graph = {}         # id(pkgs) -> (pkgs, (holders, via))
-        self._at = None          # ((day, known), mut, rows) of the last as_of read
+        self._at = {}            # (day, known) -> _Fleet of the as_of reads made since the last change
+        self._at_mut = None      # the `mut` those belong to
+        self._sums = {}          # (as_of, known) -> summary, same lifetime
         self._kc = (None, {})    # (mut, {(cutoff, deployment id): lives}) of known reads
+        self.before = {}         # sequence of a late scan -> the deployment's lives just before it
+        self.kept = 0            # exposures held in `before`
         self.any_reqs = False    # some release carries requirements
         self.dep_exps = {}       # deployment_id -> sorted advisory ids
         self.dep_exps_eco = {e: {} for e in ECOSYSTEMS}
@@ -103,6 +108,7 @@ class State:
         self.firsts = []         # (day, sequence) of each request that raised the highest day
         self.first_days = []
         self.late = []           # (sequence, day, deployment id) of each late scan
+        self.late_seq = []       # their sequences
         self.log = []            # compact JSON of every record, in acceptance order
         self.base_text = None    # compact JSON of what the log continues, see transfer
         self.idem = {}           # (caller, key) -> [path, canon, status, resp]
@@ -153,7 +159,7 @@ class State:
             closeds = [(e.adv.id, e.opened_day, e.closed_day) for e in lives
                        if e.closed_day is not None]
             dep.base = (dep.pkgs, opens, closeds)
-        self._at = None
+        self._at = {}
 
     # ----- releases -----------------------------------------------------
     def add_release(self, pkey, text, day, requires=()):
@@ -380,6 +386,8 @@ class State:
         late = day < self.max_day
         if late:
             self.late.append((seq, day, dep.id))
+            self.late_seq.append(seq)
+            self._keep(seq, dep.id)
         key = (day, seq)
         i = bisect_right(dep.scan_keys, key)
         prev = dep.scans[i - 1][2] if i else {}
@@ -516,12 +524,34 @@ class State:
         i = bisect_right(self.first_days, known)
         return self.firsts[i][1] if i < len(self.firsts) else None
 
-    def _affected(self, cutoff, known):
-        """Deployments with a scan accepted at or after `cutoff` that is dated
-        no later than `known`: the days up to `known` are read differently."""
-        return {d for s, day, d in self.late if s >= cutoff and day <= known}
+    def _keep(self, seq, dep_id):
+        """Hold the lives of a deployment as they are just before the late scan
+        `seq` is applied: they are what a `known` read that leaves that scan out
+        shows (nothing accepted after it with a day up to `known` is left in).
+        Bounded by a count of exposures; past it the lives are derived again."""
+        lives = self.lives.get(dep_id) or ()
+        if self.kept + len(lives) <= KEEP_LIMIT:
+            self.before[seq] = lives
+            self.kept += len(lives)
 
-    def _known_lives(self, dep, cutoff):
+    def _unknown_from(self, cutoff, known):
+        """{deployment id: sequence of its first scan accepted at or after
+        `cutoff` and dated no later than `known`}: the days up to `known` are
+        read differently for these deployments."""
+        out = {}
+        late = self.late
+        for i in range(bisect_left(self.late_seq, cutoff), len(late)):
+            seq, day, dep_id = late[i]
+            if day <= known and dep_id not in out:
+                out[dep_id] = seq
+        return out
+
+    def _known_lives(self, dep, cutoff, seq):
+        """The exposures of `dep` as known before sequence `cutoff`: its lives
+        before the first scan that was left out, else worked out again."""
+        kept = self.before.get(seq)
+        if kept is not None:
+            return kept
         mut, cache = self._kc
         if mut != self.mut:
             cache = {}
@@ -630,37 +660,18 @@ class State:
         }
 
     def fleet_at(self, day, known=None):
-        """{deployment_id: ([Exp by advisory id], packages, via)} of the
-        exposures open at the end of `day` as known at the end of `known` (made
-        once per day and state)."""
-        cached = self._at
-        if cached is not None and cached[0] == (day, known) and cached[1] == self.mut:
-            return cached[2]
-        cutoff = None
-        affected = ()
-        if known is not None:
-            cutoff = self.cutoff(known)
-            if cutoff is not None:
-                affected = self._affected(cutoff, known)
-        out = {}
-        key = _ADV_ID
-        for dep_id in self.dep_sorted:
-            dep = self.deps[dep_id]
-            if dep_id in affected:
-                lives = self._known_lives(dep, cutoff)
-            else:
-                lives = self.lives.get(dep_id)
-            if not lives:
-                continue
-            sel = [e for e in lives
-                   if e.opened_day <= day and (e.closed_day is None or e.closed_day > day)]
-            if not sel:
-                continue
-            sel.sort(key=key)
-            pk = self.pkgs_at(dep, day, cutoff)
-            out[dep_id] = (sel, pk, self.graph(pk)[1])
-        self._at = ((day, known), self.mut, out)
-        return out
+        """The exposures open at the end of `day` as known at the end of `known`
+        (see `_Fleet`); the last few asked for are kept until the state changes."""
+        if self._at_mut != self.mut:
+            self._at = {}
+            self._sums = {}
+            self._at_mut = self.mut
+        fleet = self._at.get((day, known))
+        if fleet is None:
+            if len(self._at) >= 12:
+                self._at.clear()
+            fleet = self._at[(day, known)] = _Fleet(self, day, known)
+        return fleet
 
     def list_exposures(self, dep_ids, after, limit, ecosystem=None, as_of=None, known=None):
         """Open exposures (of `ecosystem` when given) of the sorted deployment
@@ -694,7 +705,7 @@ class State:
 
     def _list_at(self, dep_ids, after, limit, ecosystem, day, known):
         rows = self.fleet_at(day, known)
-        cutoff = None if known is None else self.cutoff(known)
+        cutoff = rows.cutoff
         out = []
         start = 0
         if after is not None:
@@ -707,13 +718,14 @@ class State:
             j = 0
             if after is not None and dep_ids[i] == after[0]:
                 j = bisect_right(lst, after[1], key=_ADV_ID)
+            via = self.graph(ent[1])[1] if j < len(lst) else None
             while j < len(lst):
                 if len(out) > limit:
                     break
                 e = lst[j]
                 j += 1
                 if ecosystem is None or e.adv.pkey[0] == ecosystem:
-                    out.append((e, ent[1], ent[2]))
+                    out.append((e, ent[1], via))
             if len(out) > limit:
                 break
         more = len(out) > limit
@@ -749,11 +761,15 @@ class State:
         return res
 
     def _summary_at(self, d, known):
-        cutoff = None if known is None else self.cutoff(known)
+        fleet = self.fleet_at(d, known)       # also drops what a change made stale
+        got = self._sums.get((d, known))
+        if got is not None:
+            return got
+        cutoff = fleet.cutoff
         n = overdue = exploited = risk = 0
         acc = bool(self.acc)
         per = {}          # advisory -> (severity on d, days to fix it, exploited on d)
-        for dep_id, ent in self.fleet_at(d, known).items():
+        for dep_id, ent in fleet.items():
             dep = self.deps[dep_id]
             crit = dep.meta_hist[bisect_right(dep.meta_hist, d, key=_day_of) - 1][1]
             sub = 0
@@ -776,8 +792,56 @@ class State:
                     w *= 5
                 sub += w
             risk += crit * sub
-        return {"day": d, "open_exposures": n, "overdue": overdue,
-                "exploited_open": exploited, "risk": risk}
+        if len(self._sums) >= 256:
+            self._sums.clear()
+        got = self._sums[(d, known)] = {"day": d, "open_exposures": n, "overdue": overdue,
+                                        "exploited_open": exploited, "risk": risk}
+        return got
+
+
+class _Fleet:
+    """The exposures open at the end of `day` as known at the end of `known`,
+    worked out deployment by deployment as they are asked for."""
+    __slots__ = ("st", "day", "cutoff", "affected", "rows")
+
+    def __init__(self, st, day, known):
+        self.st = st
+        self.day = day
+        self.cutoff = None
+        self.affected = {}
+        if known is not None:
+            self.cutoff = st.cutoff(known)
+            if self.cutoff is not None:
+                self.affected = st._unknown_from(self.cutoff, known)
+        self.rows = {}
+
+    def get(self, dep_id):
+        """([Exp by advisory id], packages) of the deployment, or None."""
+        rows = self.rows
+        if dep_id in rows:
+            return rows[dep_id]
+        st = self.st
+        dep = st.deps[dep_id]
+        day = self.day
+        if dep_id in self.affected:
+            lives = st._known_lives(dep, self.cutoff, self.affected[dep_id])
+        else:
+            lives = st.lives.get(dep_id)
+        ent = None
+        if lives:
+            sel = [e for e in lives
+                   if e.opened_day <= day and (e.closed_day is None or e.closed_day > day)]
+            if sel:
+                sel.sort(key=_ADV_ID)
+                ent = (sel, st.pkgs_at(dep, day, self.cutoff))
+        rows[dep_id] = ent
+        return ent
+
+    def items(self):
+        for dep_id in self.st.dep_sorted:
+            ent = self.get(dep_id)
+            if ent is not None:
+                yield dep_id, ent
 
 
 def _day_of(entry):
