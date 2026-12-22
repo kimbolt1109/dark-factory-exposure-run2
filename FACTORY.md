@@ -333,7 +333,8 @@ daemon and an idle Ubuntu session.
 
 **After the band stopped:** downloaded the room, produced `usage.json`, wrote README.md and
 this file, and added `dispatch/`, `tools/`, `evidence/`, `docs/` and `.github/` (two checks on
-GitHub's machines). These are the commits by `kimbolt1109` on top of the band's history; no
+GitHub's machines). Then tried the same mandates on the practice track, in another room and
+repository, and added what came out as `examples/` (section 9). These are the commits by `kimbolt1109` on top of the band's history; no
 file in a stage folder, `mandates/`, `ledger/`, `verify/` or `measure/` was touched.
 
 **No seat opened a later stage's specification, checks or simulator early.**
@@ -376,23 +377,32 @@ time limits, measurement and adoption, not about exposure.
 
 After this run we tested that on another specification: the event's practice track, a shared
 counter service. A new room and a new repository got the same four mandates, byte for byte.
-Six lines of the stage message changed: the track, the two check commands, the path of the
+Six lines of each stage message changed: the track, the two check commands, the path of the
 specification, the objective rule (none here) and the closing line that mentions it.
 
 | Stage | Message | Probe list, before any code | First revision | Verdict | Accepted |
 |---|---|---|---|---|---|
 | 1 | 23:43:27 | `3cc62e9`, 23:54 | `50795a9`, 23:59 | PASS, 00:09 | 00:10:35, 27 minutes after the message |
+| 2 | 00:10:44 | `fbb4eab`, 00:20 | `ee0cfca`, 00:25 | PASS, 00:44 | 00:44:44, 34 minutes after the message |
 
-The verifier passed the first revision from a fresh clone: 8 of 8 supplied checks and 23 of 23
+In stage 1 the verifier passed the first revision from a fresh clone: 8 of 8 supplied checks and 23 of 23
 probes of its own. Builder chose Go, where the submitted run chose Python. Metrics answered
-that the stage has no quantitative objective, and measured nothing.
+that the specification has no quantitative objective, and measured nothing.
+
+Stage 2 adds one page with one button, and `stage-2/` had to start as a copy of the accepted
+`stage-1/`. The verifier passed the first revision here too: 12 of 12 supplied checks, 14 of 14
+probes for the stage, and the 23 from stage 1 again. It also read screenshots at three widths
+against builder's design note, and found `stage-1/` unchanged. The event's
+harness, run once more by the human side on the copy in `examples/`, claims both stages.
 
 What this does and does not show:
 
 - It shows that the four seats, their handoffs and the acceptance rule work on a specification
   the mandates never mention.
 - It is a small one. Its stage 1 has 311 words; this track's has 2,259.
-  Nothing was blocked, so the test says nothing about how the seats fix a wrong revision there.
+  Stage 2 has 151, against 1,696. We did
+  not send the practice track's stages 3 and 4.
+- Nothing was blocked, so the test does not show how the seats fix a wrong revision there.
 - The practice track was not new to us. An earlier version of the mandates was rehearsed on its
   first stage on 20 December, before the first run.
 - The seats asked for the model alias `sonnet`. It gave Claude Sonnet 5.6 in this test and
@@ -439,4 +449,4 @@ responses at the stated data limits and running any supplied audit.
 - Rulings where the specification is open (`ledger/`) could differ from a hidden check: body
   forms of `POST /tokens`, 404 for unknown routes, a case-insensitive `Bearer`, unknown query
   parameters ignored, and which refusals are stored for retries.
-- On another specification we have finished one small stage with these mandates (section 9).
+- On another specification we have finished two small stages with these mandates (section 9).

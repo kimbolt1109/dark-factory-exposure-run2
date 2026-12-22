@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shared counter</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Shared counter</h1>
+    <p class="value" data-testid="counter-value" aria-live="polite"></p>
+    <button type="button" data-testid="increment-button">Add 1</button>
+    <p class="problem" role="status" hidden>Could not reach the server. Reload to try again.</p>
+  </main>
+</body>
+</html>

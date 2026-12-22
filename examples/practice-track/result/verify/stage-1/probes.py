@@ -1,6 +1,7 @@
 """Host side of the stage 1 probes (see PROBES.md). Stdlib only; needs docker.
 
-Usage: python3 probes.py --clone <fresh clone> --out <new folder>
+Usage: python3 probes.py --clone <fresh clone> --out <new folder> [--stage stage-N]
+--stage re-runs these probes against a later stage folder (default stage-1).
 """
 import argparse
 import json
@@ -130,9 +131,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--clone", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--stage", default="stage-1")
     opts = ap.parse_args()
     os.makedirs(opts.out)
-    stage = os.path.join(os.path.abspath(opts.clone), "stage-1")
+    stage = os.path.join(os.path.abspath(opts.clone), opts.stage)
 
     files = sorted(os.path.relpath(os.path.join(d, f), stage)
                    for d, _, fs in os.walk(stage) for f in fs)
@@ -145,7 +147,7 @@ def main():
     shutil.copytree(stage, alone, dirs_exist_ok=True)
     built = sh(["docker", "build", "--no-cache", "--progress=plain", "-t", IMAGE, alone], timeout=900)
     open(os.path.join(opts.out, "build.log"), "w").write(built.stdout + built.stderr)
-    record("J1", built.returncode == 0, [f"build of stage-1/ alone: exit {built.returncode}"])
+    record("J1", built.returncode == 0, [f"build of {opts.stage}/ alone: exit {built.returncode}"])
     if built.returncode:
         record("L6", False, ["build failed"])
         return finish(opts.out)

@@ -1,0 +1,17 @@
+You are the lead seat for our factory. Build stage 2, coordinating @builder, @verifier and @metrics, and keep the stage in its own complete, buildable folder. Start from the accepted stage-1/: copy it forward to stage-2/ without its Git metadata and extend the copy. Do not change stage-1/. Every seat stays in this room.
+
+Workspace root: C:\bw  (Linux tools see it as /mnt/c/bw)
+Working folder: C:\bw\result. This is the result repository; every seat's session starts here, and all work and commits happen here.
+Kickoff checkout (specs, supplied tests, harness), read only: C:\bw\starfield-buildathon-2026
+Track: toy
+Factory tools: C:\bw\tools\harness.cmd runs the event harness in Linux (pass Linux paths); C:\bw\tools\wsl-run.cmd runs any Linux command, including docker. Write check output to new folders under /mnt/c/bw/checks.
+Stage check: C:\bw\tools\harness.cmd run --track toy --repo /mnt/c/bw/result --stage 2 --mode isolated --out /mnt/c/bw/checks/<new folder>
+Repository check: C:\bw\tools\harness.cmd check /mnt/c/bw/result --track toy. During the run, problems that name room.json, README.md or FACTORY.md are expected, because the human adds those files after the run; every other problem counts.
+Spec: C:\bw\starfield-buildathon-2026\challenges\toy\spec\stage-2.md, with that stage's supplied test material. Later stages arrive as separate messages; do not open any other stage's spec or material.
+Folder layout: stage-1/ to stage-2/. Each service needs its own Dockerfile, RUN.md and source.
+Judging environment: each container gets 2 CPUs and 3 GiB with no outbound network.
+Objective work: none. This specification defines no quantitative objective.
+The repository is MIT licensed; use only dependencies whose licences allow that.
+Band delivers a message only to the seats it @mentions: mention every seat that has to act on it. Address messages to seats only; I read the room but take no part, so send nothing to me.
+When stage 2 is accepted, @lead posts the stage report to the seats and the band stops until the next stage's message.
+Run one check at a time. Do not ask me anything after this message; if you cannot proceed, record the blocker and the evidence as the stage outcome.
