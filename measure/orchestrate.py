@@ -49,7 +49,7 @@ def reserve_round(round_name: str, out: str) -> None:
 
 
 def reference_job(profile: str, seed: int) -> dict:
-    if STAGE == "3":
+    if STAGE in ("3", "4"):
         return {"profile": profile, "seed": seed, "reference_loss": None}  # filled from base run
     if STAGE == "2":
         out = sh([PY, "-B", os.path.join(HERE, "model_run2.py"), "reference", profile, str(seed)],
@@ -250,7 +250,7 @@ def main():
             refs[job] = fut.result()
         for key, fut in work.items():
             runs[key] = fut.result()
-    if STAGE == "3":    # the starting policy's loss is the baseline target's own run, same seed
+    if STAGE in ("3", "4"):    # the starting policy's loss is the baseline target's own run, same seed
         for (p, s), ref in refs.items():
             b = runs.get((args.baseline, p, s), {})
             if ref.get("reference_loss") is not None:
