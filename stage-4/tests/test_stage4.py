@@ -227,13 +227,13 @@ class Known(Base4):
 
 
 class Accepted(Base4):
-    def accept(self, token, dep, adv, until, day):
+    def grant(self, token, dep, adv, until, day):
         return self.post("/acceptances", {"deployment_id": dep, "advisory_id": adv, "until": until,
                                           "day": day}, token)
 
     def test_accepted_exposures(self):
         self.world()
-        s, b = self.accept("tokaaa", "d1", "ADV-1", 20, 5)
+        s, b = self.grant("tokaaa", "d1", "ADV-1", 20, 5)
         self.assertEqual((s, b), (201, {"acceptance": {"deployment_id": "d1", "advisory_id": "ADV-1",
                                                         "from": 5, "until": 20}}))
         e = self.exps()[1]["exposures"][0]
@@ -243,7 +243,7 @@ class Accepted(Base4):
         self.assertEqual((s["risk"], s["open_exposures"]), (150, 1))
         self.assertIsNone(self.exps(as_of="4")[1]["exposures"][0]["accepted_until"])
         # overlapping acceptances: the highest until counts; it ends and the weight comes back
-        self.assertEqual(self.accept("opstok", "d1", "ADV-1", 30, 6)[0], 201)
+        self.assertEqual(self.grant("opstok", "d1", "ADV-1", 30, 6)[0], 201)
         self.assertEqual(self.rel("tidal", "3.8.0", day=35)[0], 201)
         self.assertEqual(self.exps(as_of="10")[1]["exposures"][0]["accepted_until"], 30)
         self.assertEqual(self.get("/summary?as_of=31", "opstok")[1]["risk"], 150)
@@ -283,7 +283,7 @@ class Accepted(Base4):
         up = lambda day, slots: [(u["deployment_id"], u["package"]) for u in
                                  self.post("/plans", {"day": day, "slots": slots}, "opstok")[1]["plan"]["upgrades"]]
         self.assertEqual(up(1, 1), [("d2", "tidal")])         # d2's window is day 1, d1's days 0 and 3
-        self.assertEqual(self.accept("tokaaa", "d1", "ADV-1", 9, 2)[0], 201)
+        self.assertEqual(self.grant("tokaaa", "d1", "ADV-1", 9, 2)[0], 201)
         self.assertEqual(up(3, 1), [])                         # d1 is accepted that day
         self.assertEqual(up(7, 3), [])
         self.assertEqual(up(10, 3), [("d1", "tidal")])         # the acceptance ended on day 9

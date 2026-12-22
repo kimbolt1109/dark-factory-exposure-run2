@@ -73,7 +73,7 @@ class Adv:
                 return True
         return False
 
-    def covering(self, moment):
+    def ranges_at(self, moment):
         """The ranges the advisory has at `moment` (day, sequence), or None
         before its publication or after its withdrawal."""
         if self.gone is not None and self.gone <= moment:
@@ -81,7 +81,7 @@ class Adv:
         i = bisect_right(self.rev_keys, moment)
         return self.revs[i - 1][2] if i else None
 
-    def severity_on(self, day):
+    def severity_at(self, day):
         """The severity at the end of `day`."""
         i = bisect_right(self.rev_days, day)
         return self.revs[i - 1][4] if i else self.revs[0][4]

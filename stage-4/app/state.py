@@ -36,7 +36,7 @@ class _Track:
         self.held = {}        # advisory id -> Exp
         self.lives = []       # every Exp, in the order made
 
-    def moment(self, day, seq, new_running=None, adv=None):
+    def advance(self, day, seq, new_running=None, adv=None):
         """A scan reporting `new_running`, or a change of the advisory `adv`."""
         st = self.st
         if new_running is not None:
@@ -57,7 +57,7 @@ class _Track:
         held = self.held
         for a in check:
             cur = running.get(a.pkey)
-            cov = a.covering(mom)
+            cov = a.ranges_at(mom)
             e = held.get(a.id)
             if cur is None or cov is None or not ranges_cover(cov, cur[1]):
                 if e is not None:
@@ -234,7 +234,7 @@ class State:
                     events.append((adv.gone[0], adv.gone[1], None, adv))
         events.sort(key=_MOMENT)
         for day, seq, pk, adv in events:
-            tr.moment(day, seq, pk, adv)
+            tr.advance(day, seq, pk, adv)
         return tr
 
     def _rebuild(self, dep):
@@ -409,17 +409,40 @@ class State:
         exposures = self.exposures
         changed = [k for k, v in new.items() if old.get(k, (None,))[0] != v[0]]
         changed.extend(k for k in old if k not in new)
+        opens = []
         for pkey in changed:
             cur = new.get(pkey)
             for adv in self.advs_by_pkg.get(pkey, ()):
                 e = exposures.get((dep.id, adv.id))
                 if cur is not None and adv.gone is None and adv.covers(cur[1]):
                     if e is None:
-                        self._open(dep, adv, cur[0], cur[1], day)
+                        opens.append((adv, cur))
                     else:
                         e.version, e.vt = cur
                 elif e is not None:
                     self._close(dep.id, adv.id, day)
+        if opens:
+            self._open_many(dep, opens, day)
+
+    def _open_many(self, dep, opens, day):
+        """`_open` for many exposures of one deployment at once: [(advisory, (text, key))]."""
+        exposures = self.exposures
+        lives = self.lives.setdefault(dep.id, [])
+        ids = []
+        per = {}
+        for adv, (text, vt) in opens:
+            e = Exp(dep, adv, text, vt, day, day + fix_days(adv.severity))
+            exposures[(dep.id, adv.id)] = e
+            lives.append(e)
+            ids.append(adv.id)
+            per.setdefault(adv.pkey[0], []).append(adv.id)
+        lst = self.dep_exps.setdefault(dep.id, [])
+        lst.extend(ids)
+        lst.sort()
+        for eco, sub in per.items():
+            lst = self.dep_exps_eco[eco].setdefault(dep.id, [])
+            lst.extend(sub)
+            lst.sort()
 
     # ----- accepted risk ------------------------------------------------
     def accepted_until(self, dep_id, adv_id, day):
@@ -589,7 +612,7 @@ class State:
     def exp_view_at(self, e, pk, via, day, cutoff):
         adv = e.adv
         pkey = adv.pkey
-        fix_by = e.opened_day + fix_days(adv.severity_on(day))
+        fix_by = e.opened_day + fix_days(adv.severity_at(day))
         until = self.accepted_until(e.dep.id, adv.id, day) if self.acc else None
         ed = self.exploited_at(adv, cutoff)
         return {
@@ -729,6 +752,7 @@ class State:
         cutoff = None if known is None else self.cutoff(known)
         n = overdue = exploited = risk = 0
         acc = bool(self.acc)
+        per = {}          # advisory -> (severity on d, days to fix it, exploited on d)
         for dep_id, ent in self.fleet_at(d, known).items():
             dep = self.deps[dep_id]
             crit = dep.meta_hist[bisect_right(dep.meta_hist, d, key=_day_of) - 1][1]
@@ -736,15 +760,18 @@ class State:
             for e in ent[0]:
                 adv = e.adv
                 n += 1
-                ed = self.exploited_at(adv, cutoff)
-                if ed is not None and ed <= d:
+                p = per.get(adv)
+                if p is None:
+                    ed = self.exploited_at(adv, cutoff)
+                    sev = adv.severity_at(d)
+                    p = per[adv] = (sev, fix_days(sev), ed is not None and ed <= d)
+                sev, days, expl = p
+                if expl:
                     exploited += 1
                 if acc and self.accepted_until(dep_id, adv.id, d) is not None:
                     continue
-                w = adv.severity_on(d)
-                if ed is not None and ed <= d:
-                    w *= 10
-                if d > e.opened_day + fix_days(adv.severity_on(d)):
+                w = sev * 10 if expl else sev
+                if d > e.opened_day + days:
                     overdue += 1
                     w *= 5
                 sub += w
